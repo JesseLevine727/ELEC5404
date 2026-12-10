@@ -1,0 +1,358 @@
+% !LW recipe = pdflatex, bibtex, pdflatex x2
+\documentclass[conference,letterpaper]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{cite}
+\usepackage[caption=false,font=footnotesize]{subfig}
+\graphicspath{{../ann/figs/}}
+
+\title{Extrapolating StrongARM Comparator Delay\\
+  with MLPs and KBNNs\\[0.3em]
+  {\large ELEC5404 Mini-Project (Category 2)}}
+\author{\IEEEauthorblockN{Jesse Levine 101185127}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Predicting metastability error rates in asynchronous SAR-ADCs requires comparator decision delays at differential inputs
+well below practical transistor-level training ranges. This report compares a multilayer
+perceptron (MLP) and a knowledge-based neural network (KBNN) trained on identical Cadence
+Spectre transient simulations of a GPDK045 low-threshold StrongARM comparator. Both models map
+differential input magnitude $|\Delta V_{\mathrm{in}}|$, common-mode voltage $V_{\mathrm{CM}}$,
+supply voltage $V_{\mathrm{DD}}$, and temperature $T$ to decision delay $t_d$ and energy per
+comparison $E$. Trained on 2,800 samples over $|\Delta V_{\mathrm{in}}| \in [100\,\mu\mathrm{V},
+300\,\mathrm{mV}]$ and sized to a 0.5\% validation RMS relative error target, the selected
+352-parameter MLP and 381-parameter KBNN achieve identical 0.45\% average delay error on the
+600-point in-range test set. On a 500-point extrapolation set covering $1$--$100\,\mu\mathrm{V}$,
+average delay error rises to 4.16\% (16.44\% mean maximum error) for the MLP, whereas the KBNN retains
+0.61\% average error (2.88\% worst case). Applied to a 10-bit asynchronous SAR ADC across nine
+$(V_{\mathrm{DD}}, T)$ corners for a $10^{-9}$ metastability target, the KBNN predicts the maximum
+sampling rate within 0.5\% and the error rate within a factor of three (0.38--1.77), whereas the
+MLP underestimates the sampling-rate limit by up to 5.7\% and overestimates the error rate by up
+to a factor of $1.5\times 10^{4}$.
+\end{abstract}
+
+\section{StrongARM Comparator For Asynchronous SAR ADCs}
+\label{sec:comparator}
+Consider a 10-bit asynchronous SAR ADC operating at $100\,\mathrm{MS/s}$ with a nominal supply
+voltage of $1\,\mathrm{V}$, a differential full scale of $2\,\mathrm{V}_{\mathrm{pp}}$, and an
+input common-mode voltage of $0.5\,\mathrm{V}$. A StrongARM latch is well suited to this
+application owing to its fast regeneration and zero static power
+consumption~\cite{razavi2015strongarm}. Fig.~\ref{fig:strongarm} shows the comparator designed for
+this converter, with its simulated performance and transistor dimensions given in
+Tables~\ref{tab:nominal} and~\ref{tab:sizes}, respectively.
+
+In an asynchronous SAR ADC, all bit decisions must be completed within the conversion window. At
+small differential input voltages, the comparator decision delay increases logarithmically as
+\[
+  t_d \approx t_0 + \tau\ln\left(\frac{V_{\mathrm{ref}}}{|\Delta V_{\mathrm{in}}|}\right),
+\]
+where $\tau$ is the regeneration time constant. Predicting rare metastability errors therefore
+requires knowledge of comparator delay at differential inputs well below practical training ranges.
+This provides a basis for investigating the extrapolation capabilities of conventional and
+knowledge-based neural networks.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig1a_schematic.pdf}
+  \caption{GPDK045 StrongARM comparator based on the modified latch in~\cite[Fig.~1(b)]{razavi2015strongarm}.}
+  \label{fig:strongarm}
+\end{figure}
+\begin{table}[!t]
+  \centering
+  \caption{Simulated comparator performance at $V_{\mathrm{DD}}=1.0$~V,
+    $V_{\mathrm{CM}}=0.5$~V, and $T=27\,^{\circ}\mathrm{C}$ with a 5~fF load per output}
+  \label{tab:nominal}
+  \begin{tabular}{@{}llr@{}}
+    \toprule
+    Metric & Test condition & Value \\
+    \midrule
+    Decision delay & $\Delta V_{\mathrm{in}}=1$~mV & 105.8~ps \\
+    Regeneration time constant & Small-signal regime & 10.0~ps \\
+    Energy per comparison & $\Delta V_{\mathrm{in}}=1$~mV & 32.2~fJ \\
+    Input-referred RMS noise & 100~GHz bandwidth & 0.58~mV \\
+    Offset standard deviation & 200 mismatch trials & 2.23~mV \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[!t]
+  \centering
+  \caption{StrongARM transistor sizes (low-threshold devices, $L=45$~nm; total width per transistor)}
+  \label{tab:sizes}
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    Device & Function & $W$ ($\mu$m) & Fingers \\
+    \midrule
+    M0 & Clocked tail & 8 & 4 \\
+    M1, M2 & Input pair & 12 & 4 \\
+    M3, M4 & NMOS latch & 2 & 2 \\
+    M5, M6 & PMOS latch & 2 & 2 \\
+    S1--S4 & Reset switches & 1 & 1 \\
+    MN / MP & Output inverter & 0.25 / 0.70 & 1 each \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.8\textwidth]{fig2_structures.pdf}
+  \caption{Comparison of the (a) multilayer perceptron (MLP) and (b) knowledge-based
+    neural network (KBNN) architectures.}
+  \label{fig:architectures}
+\end{figure*}
+
+\section{Neural Network Architectures and Data}
+Two neural network architectures are considered for modelling the StrongARM comparator: an MLP and a KBNN. Both map four inputs,
+namely the differential input magnitude $|\Delta V_{\mathrm{in}}|$, common-mode voltage
+$V_{\mathrm{CM}}$, supply voltage $V_{\mathrm{DD}}$, and temperature $T$, to two outputs: decision
+delay $t_d$ and energy per comparison $E$. The architectures are shown in
+Fig.~\ref{fig:architectures}.
+
+\subsection{Multilayer Perceptron}
+The MLP in Fig.~\ref{fig:architectures}(a) follows a standard three-layer feedforward
+structure~\cite{zhang2003ann}, consisting of a fully connected hidden layer with ReLU as the activation function and a linear output layer. Its input--output relationship is given by
+\[
+  \mathbf{y} = \mathbf{W}_2 \operatorname{ReLU}(\mathbf{W}_1 \mathbf{x} + \mathbf{b}_1) + \mathbf{b}_2,
+\]
+where
+\[
+  \mathbf{x} =
+  \begin{bmatrix}
+    \log_{10}|\Delta V_{\mathrm{in}}| \\
+    V_{\mathrm{CM}} \\
+    V_{\mathrm{DD}} \\
+    T
+  \end{bmatrix},
+  \qquad
+  \mathbf{y} =
+  \begin{bmatrix}
+    t_d \\
+    E
+  \end{bmatrix}.
+\]
+The logarithmic transformation of the differential input accounts for its wide dynamic range and
+facilitates learning the approximately logarithmic delay characteristic. Beyond this input
+transformation, no explicit knowledge of the comparator is imposed on the network; the
+input--output relationship is learned entirely from simulation data.
+
+\subsection{Knowledge-Based Neural Network}
+Rather than learning the comparator response directly, the KBNN in
+Fig.~\ref{fig:architectures}(b) adapts the knowledge-based modelling approach
+in~\cite{wang1997kbnn,zhang2003ann} by incorporating the logarithmic relationship introduced in
+Section~\ref{sec:comparator} into its architecture. The network consists of two parallel neural
+blocks followed by a fixed knowledge layer.
+
+The first block maps $V_{\mathrm{CM}}$, $V_{\mathrm{DD}}$, and $T$ to four parameters, $t_0$,
+$\tau$, $E_0$, and $s$, which describe the logarithmic dependence of delay and energy on
+differential input magnitude. The second block additionally receives the normalized differential
+input and produces correction terms $g$ and $q$ to account for deviations from this dependence.
+
+The knowledge layer combines these quantities as
+\[
+  \begin{aligned}
+    t_d &= t_0 + \tau L + g(v) - g(0), \\
+    E   &= E_0 + s L + q(v) - q(0),
+  \end{aligned}
+\]
+where
+\[
+  L = \ln\left(\frac{1\,\mathrm{mV}}{|\Delta V_{\mathrm{in}}|}\right),
+  \qquad
+  v = \frac{|\Delta V_{\mathrm{in}}|}{0.3\,\mathrm{V}}.
+\]
+Subtracting $g(0)$ and $q(0)$ ensures that the correction terms vanish as the differential input
+approaches zero. The small-input behaviour is therefore determined by the logarithmic terms, while
+the correction block provides the flexibility to model the comparator response at larger
+differential inputs.
+
+The distinction between the two architectures is thus not whether logarithmic information is
+provided, but how it is incorporated. The MLP must learn the logarithmic slope from data, whereas
+the KBNN explicitly parameterizes it as a function of the operating conditions.
+
+\subsection{Data Generation}
+Training and test data are obtained from deterministic Cadence Spectre transient simulations of
+the comparator in Fig.~\ref{fig:strongarm}. Across all datasets, the operating conditions span
+$V_{\mathrm{CM}} \in [0.4, 0.6]\,\mathrm{V}$, $V_{\mathrm{DD}} \in [0.9, 1.1]\,\mathrm{V}$, and
+$T \in [0, 85]\,^{\circ}\mathrm{C}$. Both networks are trained on the same 2,800 samples spanning
+differential input magnitudes from $100\,\mu\mathrm{V}$ to $300\,\mathrm{mV}$, with an independent
+600-sample validation set reserved for early stopping and network selection. Two additional test
+sets are constructed: an in-range set of 600 samples and an extrapolation set of 500 samples
+spanning $1$--$100\,\mu\mathrm{V}$. The latter is used to assess whether incorporating circuit
+knowledge improves predictions beyond the training domain.
+
+\section{Training and Network Selection}
+Both architectures are trained over a range of hidden-layer sizes, with five independent runs
+conducted for each size. Each run uses full-batch Adam for 60,000 epochs, retaining the parameters
+corresponding to the lowest validation error. Network performance is assessed using the RMS
+relative error across both outputs,
+\[
+  \varepsilon_{\mathrm{RMS}} =
+  \sqrt{\frac{1}{2N}\sum_{i=1}^{N}
+    \left[
+      \left(\frac{\hat{t}_{d,i}-t_{d,i}}{t_{d,i}}\right)^2 +
+      \left(\frac{\hat{E}_i-E_i}{E_i}\right)^2
+    \right]},
+\]
+where $N$ is the number of samples, and $\hat{t}_{d,i}$ and $\hat{E}_i$ denote the predicted delay
+and energy, respectively.
+
+\begin{figure}[!t]
+  \centering
+  \subfloat[\label{fig:size-sweep}]{%
+    \includegraphics[width=\columnwidth]{fig3a_selection.pdf}}\par
+  \subfloat[\label{fig:training-curves}]{%
+    \includegraphics[width=\columnwidth]{fig3b_training.pdf}}
+  \caption{(a) Mean training (open) and validation (filled) errors across five runs.
+    Vertical lines mark the smallest networks meeting the 0.5\% target on both sets.
+    (b) Validation error during training for the selected networks (median and range across five runs).}
+  \label{fig:network-selection}
+\end{figure}
+
+Fig.~\ref{fig:network-selection}(a) shows the training and validation errors as a function of the
+number of trainable parameters. For each architecture, the smallest network achieving an RMS
+relative error below 0.5\% on both the training and validation sets is selected. This yields an MLP
+with 50 hidden neurons (352 parameters) and a KBNN with 25 hidden neurons per block
+(381 parameters).
+
+Fig.~\ref{fig:network-selection}(b) shows the validation error during training for the selected
+networks. Both exhibit similar convergence behaviour and attain comparable validation errors. The
+two architectures can therefore be compared in extrapolation at similar model complexity and
+in-range accuracy.
+
+\section{Extrapolation Performance}
+Fig.~\ref{fig:delay-generalization}(a) compares the predicted comparator delay of both networks
+with Spectre simulations at nominal operating conditions. Within the training range, the two
+networks are nearly indistinguishable. Below $100\,\mu\mathrm{V}$, however, the MLP increasingly
+overestimates the decision delay, whereas the KBNN closely follows the Spectre characteristic.
+Fig.~\ref{fig:delay-generalization}(b) shows that this difference persists across the operating
+conditions considered.
+
+\begin{figure}[!t]
+  \centering
+  \subfloat[\label{fig:nominal-delay}]{%
+    \includegraphics[width=\columnwidth]{fig4a_nominal_delay.pdf}}\par
+  \subfloat[\label{fig:delay-error}]{%
+    \includegraphics[width=\columnwidth]{fig4b_delay_error.pdf}}
+  \caption{(a) Spectre and predicted delay at $V_{\mathrm{DD}}=1.0$~V,
+    $V_{\mathrm{CM}}=0.5$~V, and $27\,^{\circ}\mathrm{C}$, using the run with the lowest validation error
+    for each model. (b) Mean absolute delay error by input magnitude across test conditions and five runs.
+    Shading marks inputs below the $100\,\mu\mathrm{V}$ training boundary.}
+  \label{fig:delay-generalization}
+\end{figure}
+
+\begin{table}[!t]
+  \centering
+  \caption{Delay and energy prediction errors within and below the training range (mean and maximum absolute percentage errors averaged over five runs).}
+  \label{tab:generalization}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & & \multicolumn{2}{c}{Delay (\%)} & \multicolumn{2}{c}{Energy (\%)} \\
+    \cmidrule(lr){3-4}\cmidrule(l){5-6}
+    Model & Parameters & Mean & Max. & Mean & Max. \\
+    \midrule
+    \multicolumn{6}{@{}l}{\emph{In-range test, $100\,\mu\mathrm{V}$--300~mV (600 points)}} \\
+    MLP & 352 & 0.45 & 6.03 & 0.13 & 0.89 \\
+    KBNN     & 381 & 0.45 & 3.47 & 0.10 & 0.66 \\
+    \addlinespace
+    \multicolumn{6}{@{}l}{\emph{Extrapolation, 1--$100\,\mu\mathrm{V}$ (500 points)}} \\
+    MLP & 352 & 4.16 & 16.44 & 0.52 & 2.41 \\
+    KBNN     & 381 & 0.61 & 2.88  & 0.18 & 1.13 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:generalization} summarizes the prediction errors on both test sets. Within the
+training range, both networks achieve a mean relative delay error of 0.45\%. In extrapolation,
+this error increases to 4.16\% for the MLP but only to 0.61\% for the KBNN. A similar improvement
+is observed in the prediction of energy per comparison.
+
+The difference in extrapolation performance can be attributed to the knowledge layer of the KBNN,
+which explicitly parameterizes the logarithmic dependence of delay on differential input
+magnitude. Despite having comparable complexity and in-range accuracy, the KBNN achieves
+approximately seven times lower mean delay error in extrapolation.
+
+\section{Implications for SAR ADC Metastability}
+Returning to the 10-bit asynchronous SAR ADC of Section~\ref{sec:comparator}, assume a uniform
+input distribution over the differential full scale $V_{\mathrm{FS}} = 2V_{\mathrm{DD}}$. With
+25\% of the sampling period allocated to acquisition and a fixed overhead of $200\,\mathrm{ps}$
+per bit decision, the total time available for comparator decisions is
+\[
+  W(f_s) = \frac{0.75}{f_s} - 10T_{\mathrm{oh}},
+\]
+where $f_s$ is the sampling rate and $T_{\mathrm{oh}}$ is the per-bit overhead.
+
+In the rare-event regime, metastability occurs when one comparison consumes the time remaining
+after the other nine decisions. For each of the 1023 comparison thresholds, the available decision
+time is
+\[
+  t_{\mathrm{av},j} = W(f_s) - \sum_{m\ne k_j} t_d(|\Delta V_{j,m}|),
+\]
+where $k_j$ is the bit decision associated with threshold $j$ and $\Delta V_{j,m}$ is the
+differential input at decision $m$. Inverting the comparator delay characteristic at
+$t_{\mathrm{av},j}$ yields a critical differential input magnitude $\Delta V_{\mathrm{crit},j}$.
+The metastability error rate (MER) per conversion is then
+\[
+  \mathrm{MER}(f_s) = \frac{2}{V_{\mathrm{FS}}} \sum_{j=1}^{1023} \Delta V_{\mathrm{crit},j}(f_s).
+\]
+This formulation neglects noise and mismatch and assumes non-overlapping failure intervals. The
+threshold-sum calculation was verified against Monte Carlo simulations, with agreement within
+3.2\% over error rates from approximately $3\times 10^{-7}$ to $10^{-2}$.
+
+\begin{figure}[!t]
+  \centering
+  \includegraphics[width=\columnwidth]{fig5_metastability.pdf}
+  \caption{Predicted 10-bit SAR ADC metastability error rate per conversion versus
+    sampling rate at $V_{\mathrm{DD}}=1.0$~V, $V_{\mathrm{CM}}=0.5$~V, and
+    $27\,^{\circ}\mathrm{C}$ (median and range across five runs). Open circles show
+    the reference rate computed from Spectre delay curves down to $10^{-10}$;
+    the dotted line marks $10^{-9}$.}
+  \label{fig:metastability}
+\end{figure}
+
+\begin{table}[!t]
+  \centering
+  \caption{Maximum sampling rate $f_{\max}$ for a $10^{-9}$ metastability error rate
+    and predicted error-rate ratio evaluated at Spectre's $f_{\max}$ across nine
+    $(V_{\mathrm{DD}}, T)$ corners ($V_{\mathrm{CM}}=V_{\mathrm{DD}}/2$; medians over five runs).}
+  \label{tab:corners}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & Spectre $f_{\max}$ & \multicolumn{2}{c}{$f_{\max}$ err.\ (\%)} & \multicolumn{2}{c}{Rate / Spectre} \\
+    \cmidrule(lr){3-4}\cmidrule(l){5-6}
+    $V_{\mathrm{DD}}, T$ & (MS/s) & MLP & KBNN & MLP & KBNN \\
+    \midrule
+    0.9~V, 0\,$^{\circ}\mathrm{C}$  & 209.7 & $-0.7$ & $+0.5$ & 3.6 & 0.38 \\
+    0.9~V, 27\,$^{\circ}\mathrm{C}$ & 209.1 & $-1.1$ & $+0.4$ & 6.3 & 0.43 \\
+    0.9~V, 85\,$^{\circ}\mathrm{C}$ & 202.9 & $-0.5$ & $+0.3$ & 2.5 & 0.57 \\
+    \addlinespace
+    1.0~V, 0\,$^{\circ}\mathrm{C}$  & 255.3 & $-5.3$ & $-0.1$ & $2.6\times 10^{3}$ & 1.40 \\
+    1.0~V, 27\,$^{\circ}\mathrm{C}$ & 251.6 & $-4.9$ & $-0.2$ & $1.7\times 10^{3}$ & 1.77 \\
+    1.0~V, 85\,$^{\circ}\mathrm{C}$ & 242.2 & $-4.2$ & $-0.2$ & $6.8\times 10^{2}$ & 1.74 \\
+    \addlinespace
+    1.1~V, 0\,$^{\circ}\mathrm{C}$  & 284.5 & $-5.7$ & $+0.0$ & $1.5\times 10^{4}$ & 0.85 \\
+    1.1~V, 27\,$^{\circ}\mathrm{C}$ & 279.6 & $-5.5$ & $+0.1$ & $9.9\times 10^{3}$ & 0.71 \\
+    1.1~V, 85\,$^{\circ}\mathrm{C}$ & 269.1 & $-5.0$ & $-0.1$ & $5.6\times 10^{3}$ & 1.65 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Fig.~\ref{fig:metastability} compares the metastability error rates obtained from the MLP, KBNN,
+and Spectre delay characteristics at nominal operating conditions. For a target MER of $10^{-9}$,
+the Spectre-derived maximum sampling rate is $251.6\,\mathrm{MS/s}$, which the MLP underestimates
+by 4.9\% and the KBNN by only 0.2\%.
+
+Table~\ref{tab:corners} extends this comparison to nine supply voltage and temperature
+combinations. Across these conditions, the KBNN predicts the maximum sampling rate to within 0.5\%
+and the MER at the Spectre-derived maximum sampling rate to within a factor of three. In contrast,
+the MLP overestimates the MER by more than four orders of magnitude. Thus, comparable in-range
+modelling accuracy does not necessarily translate into comparable accuracy in circuit-level
+predictions that rely on extrapolation.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

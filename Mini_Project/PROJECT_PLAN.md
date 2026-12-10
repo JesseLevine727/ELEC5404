@@ -118,28 +118,80 @@ Each sample is one Spectre transient of one comparison from reset, at the verifi
 | sym, tol | – | 50 + 50 | subsets of test/extrap | checks: −ΔV_in symmetry; half tolerances |
 | Spot checks | specific points | ~20–50 | chosen later | application validation (section 7) |
 
+**Training set: train only (2800 rows)** (decided 2026-10-30). Two more sets were simulated for `ann/exp_03_guard.py`:
+- train_ext: the next 500 Sobol points, as a control.
+- guard: 500 points in a band 10 % beyond the box.
+
+A guard band halves the worst-case t_d error only if it extends ΔV_in past 0.3 V, and then it doubles to triples the worst-case E error. It is reported as an ablation, not used. Errors are reported by region (ΔV_in decade, distance from the box edge); see `ann/README.md`.
+
 ## 5. Models
 
+Decisions of 2026-10-30 are marked (decided).
+
 **Common to both:**
-- **Input scaling:** log₁₀|ΔV_in|, VCM, VDD and T scaled to [−1, 1].
-- **Output scaling:** outputs scaled too; the loss is MSE on scaled outputs.
+- **One network with both outputs** (t_d, E) for each model type (decided).
+- **Input scaling:** log₁₀|ΔV_in|, VCM, VDD and T scaled to [−1, 1] with the training-set bounds. Extrapolation points then sit at −1 to −2.15 on the ΔV_in axis.
+- **Loss:** relative MSE, mean over both outputs of ((ŷ − y)/y)² (decided). It matches the % error metric; t_d spans 36–285 ps, so plain MSE would mostly fit the slow points.
+- **Activation: ReLU** in the MLP and in the KBNN sub-networks (decided), so the comparison isolates the built-in knowledge.
 
 **MLP (black box)**
 - Inputs (log₁₀|ΔV_in|, VCM, VDD, T) → outputs (t_d, E).
-- 1–2 hidden layers with sigmoid/tanh activations.
-- Hidden-layer size swept, e.g. 10, 20, 40, 80 neurons, to address "how many hidden neurons" and to compare against the KBNN at similar parameter counts.
+- **ReLU** hidden layers (decided). Default: one hidden layer, the course's **3-layer MLP** (input, hidden, output); a 4-layer MLP (two hidden layers) only if one layer plateaus. A tanh MLP (the textbook's classic form) is an optional control.
+  - A ReLU network extrapolates linearly in its inputs, and t_d is linear in log₁₀|ΔV_in| below 1 mV. So the ReLU MLP may extrapolate better than a tanh one; the experiment will show.
+- Hidden-layer size swept, e.g. 10, 20, 40, 80 neurons (more if ReLU needs it), to address "how many hidden neurons" and to compare against the KBNN at similar parameter counts.
 
 **KBNN (knowledge-based)**
 
-    t_d = t₀(VCM, VDD, T) + τ(VCM, VDD, T) · ln(V_ref / |ΔV_in|) + g(all inputs)
+    t_d = t₀(z) + τ(z)·L + [g(|ΔV_in|, z) − g(0, z)]
+    E   = E₀(z) + s(z)·L + [q(|ΔV_in|, z) − q(0, z)]        z = (VCM, VDD, T),  L = ln(1 mV / |ΔV_in|)
 
-- t₀ and τ come from small sub-networks; τ is kept positive with a softplus.
-- g is a small correction network for the large-ΔV_in regime, where regeneration is no longer small-signal and the log law flattens.
-- Energy has a weak prior, E = C_eff(VCM, VDD, T)·VDD² + h(all inputs), or uses a plain network. To decide.
+- **Evidence for this form** (dataset slices, fitted on 1–100 µV):
+  - t_d follows the log law to within 0.1–0.8 ps up to 1 mV at every condition.
+  - E also follows a log law below 100 µV, to within 0.004 fJ, with slope s = 0.54–0.95 fJ per neper. s/τ = 28–163 µW, the extra power drawn while metastable.
+  - Above a few mV both depart from the law. At 300 mV, t_d is off by −75 ps (VCM 0.4 V) to +21 ps (VDD 0.9 V). The departure grows from zero roughly in proportion to ΔV_in, not log ΔV_in.
+- **One model, both outputs:** two ReLU sub-networks feed a formula layer with no weights (the two equations above). It is trained as one network with one loss.
+  - **Layers** (course convention, input layer counted): 4.
+    1. Input: z and |ΔV_in|; L is computed from ΔV_in.
+    2. One ReLU hidden layer, in two parallel blocks: the parameter block sees z only; the correction block sees |ΔV_in| and z.
+    3. Linear layer giving t₀, τ, E₀, s, g and q (softplus on τ and s).
+    4. Knowledge/output layer: the fixed formulas.
+  - It has the same single hidden layer as the 3-layer MLP; the difference is layers 3–4, where the knowledge sits. If the MLP moves to two hidden layers, so do both KBNN blocks (5 layers).
+  - The split into two sub-networks is required, not a choice. t₀, τ, E₀ and s must not see ΔV_in, or the log-law slope could change with ΔV_in and extrapolation would no longer be guaranteed. The correction must see ΔV_in, but on a linear scale and zeroed at ΔV_in = 0.
+- **Parameter network:** a network of z gives t₀, τ, E₀ and s; τ and s are kept positive with a softplus. With the reference at 1 mV, t₀ is essentially the delay at ½ LSB.
+- **Correction networks g, q:** one network of (|ΔV_in| on a linear or √ scale, z), with its value at ΔV_in = 0 subtracted. The correction is then zero at ΔV_in = 0 and negligible below 100 µV, so the extrapolated slopes are exactly τ(z) and s(z) by construction. A log₁₀|ΔV_in| input would let it absorb part of the slope. Linear or √: pick by validation error.
+- **Energy uses the log-law form** (decided), not a C_eff·VDD² prior, which misses the ≈15 % rise toward metastability. Optional: write s = P(z)·τ(z) to share τ, with P the metastable power.
 - Optional extra variants from the textbook's knowledge-based chapter, if time allows: the difference method (the network learns the residual from the formula) and prior-knowledge input (the formula's output is fed in as an extra input).
+- Zhang's original KBNN (Wang & Zhang 1997) has explicit boundary, region and knowledge layers. This structure keeps the idea but not those layers: say so in the report.
+
+**Frozen models (2026-10-30, exp_06)**
+
+Sized by the course's training procedure (Zhang et al.), decided 2026-10-30. The full sizing record, width and depth, is `ann/SIZING.md`.
+- **Target accuracy E_d = 0.5 %** RMS relative error over (t_d, E). That is about 0.5 ps on a 100 ps delay, half the 1 ps budget. In the metastability application a delay error δt changes the predicted error rate by about e^(δt/τ), so the need is δt ≪ τ ≈ 10 ps, i.e. about 1 ps.
+- **Final size:** the smallest network with good learning, i.e. training and validation errors both ≤ E_d (mean over 5 seeds). Underlearning means training error > E_d. Overlearning means training error ≤ E_d < validation error.
+- **One hidden layer:** it reaches E_d for every family, so no second layer (the plan's default).
+- Same recipe for all: base training set, Adam 60k epochs, best-validation weights, 5 seeds. Stored in `ann/results/final.pt`; evaluated once (`ann/final_eval.py`).
+
+| Family | Structure | Weights | Train / val RMS | Test t_d avg / max | Extrap t_d avg / max | Test E avg / max | Extrap E avg / max |
+|---|---|---|---|---|---|---|---|
+| ReLU MLP | 1 hidden layer × 50 (3-layer) | 352 | 0.39 / 0.42 % | 0.45 / 6.0 % | 4.2 / 16.4 % | 0.13 / 0.89 % | 0.52 / 2.4 % |
+| tanh MLP (control) | 1 hidden layer × 12 (3-layer) | 86 | 0.45 / 0.46 % | 0.44 / 5.2 % | 3.6 / 20.8 % | 0.17 / 1.6 % | 2.7 / 10.8 % |
+| KBNN | 1 hidden layer × 25 per block (4-layer) | 381 | 0.38 / 0.44 % | 0.45 / 3.5 % | 0.61 / 2.9 % | 0.10 / 0.66 % | 0.18 / 1.1 % |
+
+- **t_d error in ps:**
+  - Test: 0.44–0.46 ps on average for all three.
+  - Extrapolation (1–100 µV, delays 175–345 ps): ReLU MLP 7.5 ps average / 32 ps worst, tanh MLP 6.5 / 38, KBNN 1.2 / 7.6.
+- **Weights needed to reach E_d:** tanh MLP 86, ReLU MLP 352, KBNN 381. The knowledge does not make in-range fitting cheaper (its sub-networks are ReLU); it makes extrapolation work.
+- **Superseded selection (exp_04/exp_05).** Rule: the lowest validation error unless a smaller model is within 5 %.
+  - Noise-free data has no noise floor, so validation error falls about 20–25 % per doubling and never comes within 5 %. The rule picked the largest width tried: ReLU 1×640 (4482 weights for 5600 training values), tanh 2×80, KBNN 1×320.
+  - Those networks overlearned: validation error was 3× the training error at ReLU 640 and KBNN 320, against about 1.05–1.2× at the exp_06 sizes.
+  - Kept in `ann/results/final_exp05.pt` and `final_eval_exp05.csv` as the overlearning example. The extrapolation conclusion was the same there.
+- **Depth (exp_05, ablation):** a second hidden layer made both ReLU families worse, but the tanh MLP 3–4× more accurate.
+- Further changes only for a bug or an unexplained result. Test and extrap sets are not used for any choice.
 
 **Training procedure (identical for all models)**
 - Same data splits and scaling.
+- **GPU** (decided): PyTorch on gondor's RTX 5080 (16 GB; torch 2.11, CUDA 13.0), float32 with TF32 off (the default). Train many models at once as one batched network (seeds × sizes); batching is what makes the GPU pay off for networks this small.
+  - Benchmark of 4-40-2 ReLU networks, 2000 full-batch Adam steps: 1 model 0.5 s; 250 models 4 s (31 s in float64, since this GPU is slow at float64).
 - Adam, with a short learning-rate tune per model. A quasi-Newton optimizer (L-BFGS) is optional, as a training-method comparison.
 - Early stopping on the validation set.
 - **Five random seeds** per configuration; report mean ± spread.
@@ -167,6 +219,23 @@ A decision is metastable if it is not finished within the per-bit time budget T_
     ΔV_meta = V_ref · exp( −(T_budget − t₀) / τ )
 
 For a uniformly distributed input, the probability of a metastable event per conversion is about 2·ΔV_meta / V_LSB. That is dominated by the LSB decisions; the catastrophic MSB events are about 2·ΔV_meta / V_FS. These estimates are to be refined.
+
+**Decided 2026-10-30** (code: `ann/meta.py`, `ann/exp_09_meta.py`; Spectre reference: `cadence/latch/scripts/gen_meta.py`):
+- **ADC timing:** asynchronous SAR. Sampling takes 25 % of the period. The 10 comparisons then run back to back, each followed by T_oh = 200 ps (latch reset, SAR logic, DAC settling). A conversion fails if they don't fit in the window W = 0.75/f_s.
+  - With these values the cliffs fall inside 50–400 MS/s, and 100 MS/s has a large margin.
+  - The older synchronous picture (300 ps per comparison) would put the cliff near 130 MS/s.
+- **Full scale and inputs:** full scale 2·VDD differential, so the largest residue is VDD; VCM = VDD/2; the input is uniform over the full scale. Noise and offset don't change the rate to first order.
+- **Rate, exact for a deterministic delay model:** a sum over the 1023 comparison thresholds, rate = Σ 2·ΔV_meta,j / V_FS.
+  - ΔV_meta,j is where t_d equals the time left after the other 9 decisions at that threshold.
+  - KBNN closed form: ΔV_meta,j = 1 mV·exp(−(t_left,j − t₀)/τ).
+  - Cross-check: brute-force Monte Carlo of whole conversions on the GPU.
+- **Delays above 0.3 V** (MSB residues up to VDD) are clamped for the models, which is conservative; Spectre covers the full range.
+- **Spectre reference:** t_d curves from 10 fV to VDD at VDD 0.9/1.0/1.1 V × 0/27/85 °C, with the 0.25 ps max step. The same rate calculation, so differences come only from the comparator model.
+  - **Spectre floor** (nominal, `gen_meta.py floor`): the decision sign is correct down to 10 fV and wrong at 1 fV.
+  - The delay follows the 1–100 µV log law within 0.1 ps to 1 nV, and drifts below it by 0.6–0.9 ps at 1 pV and 1.4–2 ps at 100 fV.
+  - A 4× smaller time step moves it back by 0.2–0.5 ps, so part of the drift is numerical. Tighter tolerances (reltol ≤ 1e-7, vabstol ≤ 1e-15) don't converge.
+  - So the reference is trusted down to rates of about 1e-10 (ΔV_meta ≈ 0.1 pV).
+- **Limitation:** first comparisons with ideal sources. A 300 fF CDAC lengthens t_d by about 4 %, which shifts the cliff by a few %.
 
 - **Output:** metastability error rate vs sampling rate, VDD and temperature, as predicted by the MLP and by the KBNN (Fig 9).
 - **Validation:** direct Spectre simulations at tiny ΔV_in show which model is right.
@@ -226,7 +295,7 @@ For a uniformly distributed input, the probability of a metastable event per con
 ## 11. Roles and tools
 
 - **Cadence side:** latch schematic, testbenches, data generation and validation simulations, through Virtuoso / OCEAN / Spectre on `linux.doe.carleton.ca`. Built with AI assistance (Claude).
-- **ANN side:** model design, training, comparisons, analysis and the report, by Jesse. Python / PyTorch.
+- **ANN side:** Jesse directs the model design, comparisons, analysis and the report. Claude writes the PyTorch code to Jesse's decisions (agreed 2026-10-30), in `ann/`.
 - **To do:** confirm with Prof. Zhang what AI assistance is permitted, and acknowledge it in the report.
 
 ---
@@ -236,6 +305,11 @@ For a uniformly distributed input, the probability of a metastable event per con
 - [x] SAR target: 10-bit, **100 MS/s**, 1 V, VCM-based switching (VCM = 0.5 V), **LVT devices** (SVT first, changed to LVT after the first build; 2026-10-29).
 - [x] Temperature range: **0–85 °C**. Process corners are not a model input (nominal tt only).
 - [x] Comparator noise spec: **relaxed to ≤ 0.65 mV rms** (LSB/3); measured 0.60 mV (2026-10-30).
-- [ ] Energy model in the KBNN: weak C_eff·VDD² prior or a plain network.
+- [x] Energy model in the KBNN: **log-law form** like t_d (2026-10-30).
+- [x] One network with both outputs; relative-MSE loss; ReLU MLP; training on the GPU (2026-10-30).
 - [ ] Optional KBNN variants (difference method, prior-knowledge input): include or not.
-- [ ] Optimizer comparison (Adam vs L-BFGS): include or not.
+- [x] Optimizer comparison (Adam vs L-BFGS): done (exp_02); L-BFGS matches 30k Adam epochs in 3000 iterations at similar wall time.
+- [x] Models frozen (2026-10-30): sized by the course's procedure, target E_d = 0.5 % (exp_06; `ann/SIZING.md`). Section 5.
+- [x] Report figures and tables (2026-10-30): Fig 1(a) TikZ schematic (`cadence/latch/tikz/strongarm.tex`), Fig 1(b) Spectre waveforms (`cadence/latch/scripts/fig1_waves.py`), Fig 2 structures (`ann/tikz/fig2_structures.tex`), Figs 4–9 and the sizing figure (`ann/figures.py`), Tables 1–6 (`ann/tables.py` → `ann/tables/`). All in `ann/figs/` as PDF.
+- [x] SAR metastability application (section 7), 2026-10-30: Spectre reference at 9 conditions, rates by the threshold sum (checked by GPU Monte Carlo), Fig 9, 9b and Table 5. The KBNN gets the rate within 0.4–1.8× of Spectre; the MLPs are off by up to 10⁴× or predict no errors (`ann/README.md`).
+- [x] Comparisons 2–6 on the frozen models: Figs 4, 4b, 5, 6, 7, 8, the sizing figure and Table 4 (`ann/figures.py`, exp_07, exp_08; results in `ann/README.md`).

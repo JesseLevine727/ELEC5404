@@ -1,0 +1,6 @@
+# Share the report's VS Code settings alongside its LaTeX source.
+!/.vscode/
+/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json
+/report/build/

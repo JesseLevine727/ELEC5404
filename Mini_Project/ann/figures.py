@@ -100,12 +100,12 @@ def slices():
 
 
 # ---------------------------------------------------------------------------------------------------------------
-def fig_sizing():
+def size_sweep(families):
     tr, va = load("train"), load("val")
     rows = {}  # (family, weights) -> (train %, val %), mean over seeds; one hidden layer, Adam 60k epochs
     for exp in ("exp_06_target", "exp_04_select"):  # exp_06 wins where both have the same size
         saved = torch.load(os.path.join(RESULTS, f"{exp}.pt"), weights_only=False)
-        for fam in ORDER:
+        for fam in families:
             m = rebuild(saved[fam])
             w = np.array(m.config.get("widths") or m.config["widths_p"])
             with torch.no_grad():
@@ -113,6 +113,11 @@ def fig_sizing():
             for h in sorted(set(w)):
                 i = w == h
                 rows.setdefault((fam, m.n_params[np.flatnonzero(i)[0]]), (e[0][i].mean(), e[1][i].mean()))
+    return rows
+
+
+def fig_sizing():
+    rows = size_sweep(ORDER)
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(7, 2.7))
     for fam in ORDER:
         r = sorted((p, *v) for (f, p), v in rows.items() if f == fam)
@@ -232,6 +237,111 @@ def fig7():
     ax.legend(loc="upper right", fontsize=6.5)
     fig.tight_layout()
     save(fig, "fig7_training")
+
+
+REPORT_MODELS = {
+    "mlp_relu": ("MLP", "0.10", "-", "o"),
+    "kbnn_lin": ("KBNN", "0.35", "--", "s"),
+}
+REPORT_STYLE = {"font.family": "serif", "axes.edgecolor": "0.5", "axes.labelcolor": "black",
+                "xtick.color": "0.2", "ytick.color": "0.2", "grid.color": "0.90", "axes.grid.axis": "y"}
+
+
+def fig3():
+    """Report selection and convergence plots for the two architectures under comparison."""
+    sweep = size_sweep(REPORT_MODELS)
+    with plt.rc_context(REPORT_STYLE):
+        fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(3.5, 1.98),
+                                 layout="constrained")
+        for ax, (family, (name, gray, line, marker)) in zip(axes, REPORT_MODELS.items()):
+            points = sorted((p, *errors) for (f, p), errors in sweep.items() if f == family)
+            count, train, valid = np.array(points).T
+            chosen = MODELS[family].n_params[0]
+            ax.axhline(E_D, color="0.52", lw=0.8, ls=":")
+            ax.axvline(chosen, color="0.68", lw=0.8, zorder=1)
+            ax.plot(count, valid, line, color=gray, marker=marker, ms=2.6, lw=1.1)
+            ax.plot(count, train, ls="none", marker=marker, ms=2.6, mfc="white", mec=gray, mew=0.75)
+            ax.set(xscale="log", yscale="log", xlabel="Parameters", title=f"{name} ({chosen} selected)")
+            ax.set_xticks([100, 1000], labels=["100", "1,000"])
+            log_ticks(ax, [0.05, 0.1, 0.2, 0.5, 1, 2])
+        axes[0].set_ylabel("RMS relative error (%)")
+        save(fig, "fig3a_selection")
+
+        fig, ax = plt.subplots(figsize=(3.5, 1.98), layout="constrained")
+        with np.load(os.path.join(RESULTS, "exp_08_cost_hist.npz")) as history:
+            for family, (name, gray, line, marker) in REPORT_MODELS.items():
+                epochs = history[f"{family}_batch5_step"] + 1
+                error = history[f"{family}_batch5_val_rms"]
+                ax.fill_between(epochs, error.min(1), error.max(1), color=gray, alpha=0.14, lw=0)
+                ax.plot(epochs, np.median(error, axis=1), color=gray, ls=line, lw=1.3,
+                        marker=marker, ms=3.2, markevery=0.23, label=name)
+        ax.axhline(E_D, color="0.52", lw=0.8, ls=":")
+        ax.set(xscale="log", yscale="log", xlabel="Training epoch", ylabel="Validation RMS error (%)")
+        log_ticks(ax, [0.5, 1, 5, 10, 30])
+        ax.legend(loc="upper right", fontsize=7.5)
+        save(fig, "fig3b_training")
+
+
+def fig4_report():
+    """Nominal delay overlay and binned mean absolute delay error on held-out inputs."""
+    z, _, voltages, spectre_delay, _ = slices()[0]
+    dense = np.geomspace(voltages.min(), voltages.max(), 240)
+    conditions = np.tile(z, (len(dense), 1))
+    samples = np.concatenate([load(split)["raw"] for split in ("extrap", "test")])
+    dv = np.abs(samples[:, 0])
+    edges = np.r_[np.geomspace(1e-6, EXTRAP_EDGE, 7), np.geomspace(EXTRAP_EDGE, 0.3, 11)[1:]]
+    bins = np.searchsorted(edges[1:-1], dv, side="right")
+    centers = np.sqrt(edges[:-1] * edges[1:])
+    with plt.rc_context(REPORT_STYLE):
+        fig_a, ax = plt.subplots(figsize=(3.5, 1.85), layout="constrained")
+        fig_b, bx = plt.subplots(figsize=(3.5, 1.85), layout="constrained")
+        for axis in (ax, bx):
+            axis.set(xscale="log", xlim=(1e-6, 0.3), xlabel=r"Differential input magnitude $|\Delta V_{\rm in}|$")
+            axis.set_xticks([1e-6, 1e-5, EXTRAP_EDGE, 1e-3, 1e-2, 0.1],
+                            labels=["1 µV", "10 µV", "100 µV", "1 mV", "10 mV", "100 mV"])
+            axis.axvspan(1e-6, EXTRAP_EDGE, color="0.94", lw=0, zorder=0)
+            axis.axvline(EXTRAP_EDGE, color="0.5", ls=":", lw=0.8)
+        for family, (name, gray, line, marker) in REPORT_MODELS.items():
+            delay = predict(family, dense, conditions)[REP[family], :, 0]
+            ax.plot(dense, delay, ls=line, color=gray, lw=1.3, label=name)
+            predicted = predict(family, dv, samples[:, 1:4])[:, :, 0]
+            errors = np.abs(predicted - samples[:, 4])
+            means = [errors[:, bins == k].mean() for k in range(len(centers))]
+            bx.plot(centers, means, ls=line, color=gray, marker=marker, ms=3, lw=1.2, label=name)
+        ax.plot(voltages, spectre_delay, ls="none", marker="o", ms=3, mfc="none", mec="0.15",
+                mew=0.65, label="Spectre")
+        ax.set_ylabel("Decision delay (ps)")
+        bx.set(yscale="log", ylabel="Mean |delay error| (ps)")
+        log_ticks(bx, [0.25, 0.5, 1, 2, 5, 10])
+        for axis in (ax, bx):
+            axis.legend(loc="upper right", fontsize=7)
+        save(fig_a, "fig4a_nominal_delay")
+        save(fig_b, "fig4b_delay_error")
+
+
+def fig5_report():
+    """Nominal SAR ADC metastability error rate versus sampling rate (MLP vs KBNN vs Spectre)."""
+    with np.load(os.path.join(RESULTS, "exp_09_meta.npz")) as h:
+        fs = h["fs"] / 1e6
+        ref = h["vdd1_t27_spectre"]
+        curves = {fam: h[f"vdd1_t27_{fam}"] for fam in REPORT_MODELS}
+    targets = np.r_[10.0 ** np.arange(-10, 0, 1), 0.5]
+    ref_fs = np.array([np.interp(math.log10(t), np.log10(np.maximum(ref, 1e-300)), fs) for t in targets])
+    with plt.rc_context(REPORT_STYLE):
+        fig, ax = plt.subplots(figsize=(3.5, 2.05), layout="constrained")
+        ax.axhline(1e-9, color="0.52", ls=":", lw=0.8, zorder=1)
+        for family, (name, gray, line, _marker) in REPORT_MODELS.items():
+            rate = np.maximum(curves[family], 1e-16)
+            ax.fill_between(fs, rate.min(0), rate.max(0), color=gray, alpha=0.14, lw=0)
+            ax.plot(fs, np.median(rate, axis=0), color=gray, ls=line, lw=1.3, label=name)
+        ax.plot(ref_fs, targets, ls="none", marker="o", ms=3.0, mfc="none", mec="0.15",
+                mew=0.65, zorder=5, label="Spectre")
+        ax.set(yscale="log", xlim=(232, 272), ylim=(1e-12, 2),
+               xlabel="Sampling rate (MS/s)", ylabel="Metastability error rate")
+        ax.yaxis.set_major_locator(FixedLocator([1e-12, 1e-9, 1e-6, 1e-3, 1.0]))
+        ax.yaxis.set_minor_locator(FixedLocator([]))
+        ax.legend(loc="upper left", fontsize=7)
+        save(fig, "fig5_metastability")
 
 
 def lawfit(dv, y):
@@ -409,7 +519,8 @@ def fig1():
     save(fig, "fig1b_waveforms")
 
 
-FIGURES = dict(fig1=fig1, sizing=fig_sizing, fig4=fig4, fig5=fig5, fig6=fig6, fig7=fig7, fig8=fig8, fig9=fig9)
+FIGURES = dict(fig1=fig1, sizing=fig_sizing, fig3=fig3, fig4=fig4, fig4_report=fig4_report,
+               fig5=fig5, fig5_report=fig5_report, fig6=fig6, fig7=fig7, fig8=fig8, fig9=fig9)
 if __name__ == "__main__":
     os.makedirs(FIGS, exist_ok=True)
     for name in sys.argv[1:] or FIGURES:

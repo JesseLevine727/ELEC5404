@@ -11,6 +11,7 @@ PyTorch code for the models in `PROJECT_PLAN.md` section 5. Data: `../cadence/la
 | `exp_04_select.py`, `exp_05_depth.py` | width and depth by lowest validation error (superseded by exp_06; picks kept in `results/final_exp05.pt`) |
 | `exp_06_target.py` | final sizes: the smallest network with training and validation errors ≤ 0.5 % (writes `results/final.pt`) |
 | `SIZING.md` | how width and depth were chosen, step by step |
+| `SIZING_METHOD.md` | the same procedure written for any architecture (MLP, CNN, RNN, transformer, KBNN) |
 | `final_eval.py` | one-time evaluation of the frozen models (`results/final_eval.csv`) |
 | `exp_07_data_eff.py`, `exp_08_cost.py` | data efficiency (frozen architectures on the first N training points); training and evaluation cost |
 | `figures.py` | all report figures from the saved results (`figs/*.pdf`, PNG previews); Fig 1(b) from `../cadence/latch/data/fig1_waves.npz` |

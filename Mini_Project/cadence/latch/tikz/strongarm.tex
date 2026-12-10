@@ -1,0 +1,77 @@
+% Fig 1(a): the modified StrongARM latch (Razavi, SSC Magazine 2015, Fig. 1(b)) as built in GPDK045, LVT devices,
+% L = 45 nm. Connections from netlists/sa_tb_ade.scs. Build: pdflatex strongarm.tex
+\documentclass[border=4pt]{standalone}
+\usepackage[american]{circuitikz}
+\usepackage{helvet}
+\usetikzlibrary{calc}
+\renewcommand{\familydefault}{\sfdefault}
+\ctikzset{tripoles/mos style/arrows, transistors/arrow pos=end}
+\begin{document}
+\begin{circuitikz}[font=\footnotesize, line width=0.6pt]
+  % ---- levels: rail 6.7, X/Y 4.7, P/Q 2.45, tail 0.65
+  \draw (-3.3,6.7) -- (3.3,6.7);
+  \node[above] at (0,6.7) {VDD};
+  % ---- PMOS latch M5/M6 and NMOS latch M3/M4, gates facing the centre
+  \draw (-1.6,5.7) node[pmos, xscale=-1] (M5) {};
+  \draw (1.6,5.7) node[pmos] (M6) {};
+  \draw (-1.6,3.9) node[nmos, xscale=-1] (M3) {};
+  \draw (1.6,3.9) node[nmos] (M4) {};
+  \draw (M5.S) -- (M5.S |- 0,6.7) (M6.S) -- (M6.S |- 0,6.7);
+  \coordinate (X) at (-1.6,4.7);  \coordinate (Y) at (1.6,4.7);
+  \coordinate (P) at (-1.6,2.45); \coordinate (Q) at (1.6,2.45);
+  \draw (M5.D) -- (X) -- (M3.D)  (M6.D) -- (Y) -- (M4.D);
+  % gate buses: M5/M3 gates driven by Y, M6/M4 gates driven by X
+  \draw (M5.G) -- ++(0.3,0) coordinate (gl) -- (gl |- M3.G) -- (M3.G);
+  \draw (M6.G) -- ++(-0.3,0) coordinate (gr) -- (gr |- M4.G) -- (M4.G);
+  \coordinate (L) at (gl |- 0,4.25);  \coordinate (R) at (gr |- 0,4.25);
+  % X crosses the left bus (no junction) to the right bus; Y likewise to the left bus
+  \draw (X) -- (-0.35,4.7) -- (R) node[circ] {};
+  \draw (Y) -- (0.35,4.7) -- (L) node[circ] {};
+  % ---- input pair and tail
+  \draw (-1.6,1.6) node[nmos] (M1) {};
+  \draw (1.6,1.6) node[nmos, xscale=-1] (M2) {};
+  \draw (M3.S) -- (P) -- (M1.D)  (M4.S) -- (Q) -- (M2.D);
+  \draw (M1.S) -- (M1.S |- 0,0.65) -- (M2.S |- 0,0.65) -- (M2.S);
+  \draw (0,-0.15) node[nmos] (M0) {};
+  \draw (M0.D) -- (0,0.65) node[circ] {};
+  \draw (M0.S) node[ground] {};
+  \draw (M0.G) -- ++(-0.3,0) node[left] {CLK};
+  \draw (M1.G) -- ++(-0.3,0) node[left] {INP};
+  \draw (M2.G) -- ++(0.3,0) node[right] {INN};
+  % ---- reset switches, gate CLK: S1/S2 precharge X/Y, S3/S4 precharge P/Q
+  \draw (-3.3,5.7) node[pmos] (S1) {};
+  \draw (3.3,5.7) node[pmos, xscale=-1] (S2) {};
+  \draw (S1.S) -- (S1.S |- 0,6.7)  (S2.S) -- (S2.S |- 0,6.7);
+  \draw (S1.D) -- (S1.D |- X) node[circ] {} -- (X);
+  \draw (S2.D) -- (S2.D |- Y) node[circ] {} -- (Y);
+  \draw (-3.3,3.15) node[pmos] (S3) {};
+  \draw (3.3,3.15) node[pmos, xscale=-1] (S4) {};
+  \draw (S3.S) -- ++(0,0.12) node[vcc, scale=0.6] (v3) {};
+  \draw (S4.S) -- ++(0,0.12) node[vcc, scale=0.6] (v4) {};
+  \node[left, font=\scriptsize] at ($(v3)+(-0.08,0.05)$) {VDD};
+  \node[right, font=\scriptsize] at ($(v4)+(0.08,0.05)$) {VDD};
+  \draw (S3.D) |- (P);  \draw (S4.D) |- (Q);
+  \foreach \s/\d in {S1/left, S3/left} \draw (\s.G) -- ++(-0.2,0) node[\d] {CLK};
+  \foreach \s/\d in {S2/right, S4/right} \draw (\s.G) -- ++(0.2,0) node[\d] {CLK};
+  % ---- output inverters (5 fF load each): OUTP = NOT X, OUTN = NOT Y
+  \draw (S1.D |- X) -- (-3.9,4.7) node[not port, xscale=-1, anchor=in, scale=0.65] (IP) {};
+  \draw (IP.out) -- ++(-0.2,0) node[left] {OUTP};
+  \draw (S2.D |- Y) -- (3.9,4.7) node[not port, anchor=in, scale=0.65] (IN) {};
+  \draw (IN.out) -- ++(0.2,0) node[right] {OUTN};
+  % Device identifiers match the sizing table.
+  \node[anchor=east] at ($(M5.center)+(-0.15,0.1)$) {\textbf{M5}};
+  \node[anchor=west] at ($(M6.center)+(0.15,0.1)$) {\textbf{M6}};
+  \node[anchor=east] at ($(M3.center)+(-0.15,-0.1)$) {\textbf{M3}};
+  \node[anchor=west] at ($(M4.center)+(0.15,-0.1)$) {\textbf{M4}};
+  \node[anchor=west] at ($(M1.center)+(0.25,0.1)$) {\textbf{M1}};
+  \node[anchor=east] at ($(M2.center)+(-0.25,0.1)$) {\textbf{M2}};
+  \node[anchor=west] at ($(M0.center)+(0.25,0)$) {\textbf{M0}};
+  \node[anchor=south east] at ($(S1.G)+(-0.2,0.2)$) {\textbf{S1}};
+  \node[anchor=south west] at ($(S2.G)+(0.2,0.2)$) {\textbf{S2}};
+  \node[anchor=north east] at ($(S3.G)+(-0.2,-0.2)$) {\textbf{S3}};
+  \node[anchor=north west] at ($(S4.G)+(0.2,-0.2)$) {\textbf{S4}};
+  \draw (X) node[circ] {} (Y) node[circ] {} (P) node[circ] {} (Q) node[circ] {};
+  \node[above right] at (X) {X};  \node[above left] at (Y) {Y};
+  \node[below left] at (P) {P};   \node[below right] at (Q) {Q};
+\end{circuitikz}
+\end{document}

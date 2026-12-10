@@ -13,6 +13,10 @@ Sets (data/dataset/points_<set>.csv in, <set>.csv out):
   slices   306  dvin 1 uV - 300 mV, 6 per decade, at 9 fixed (vcm, vdd, temp) conditions
   sym       50  -dvin at 25 test + 25 extrap points (symmetry check)
   tol       50  25 test + the 25 smallest-dvin extrap points at half the tolerances and max step
+  train_ext 500  the next 500 points of train's Sobol sequence (more interior data, same design)
+  guard     500  a guard band around the box: scrambled Sobol (seed 5405) over the box widened by 10 % of each
+                 range (dvin up to 0.668 V, vcm 0.38-0.62 V, vdd 0.88-1.12 V, temp -8.5-93.5 C; dvin not below
+                 100 uV, so the extrapolation region stays unseen), keeping only points outside the box
 dvin log-uniform; vcm 0.4-0.6 V, vdd 0.9-1.1 V, temp 0-85 C uniform.
 
 Usage: points | pilot [--analyze] | run <set>... | collect"""
@@ -35,7 +39,7 @@ DV_MAIN, DV_EXTRAP = (100e-6, 0.3), (1e-6, 100e-6)
 # nominal; each of vcm / vdd / temp at both ends; worst and best corners
 SLICES = [(0.5, 1.0, 27), (0.4, 1.0, 27), (0.6, 1.0, 27), (0.5, 0.9, 27), (0.5, 1.1, 27),
           (0.5, 1.0, 0), (0.5, 1.0, 85), (0.4, 0.9, 85), (0.6, 1.1, 0)]
-SETS = ["train", "val", "test", "extrap", "slices", "sym", "tol"]
+SETS = ["train", "val", "test", "extrap", "slices", "sym", "tol", "train_ext", "guard"]
 NOMINAL = dict(td_ps=105.76, E_fJ=32.2)  # verify_01, final design: dvin 1 mV, vcm 0.5 V, 1.0 V, 27 C
 HEADER = "dvin_V,vcm_V,vdd_V,temp_C,td_ps,E_fJ,sign,vlose_V,ok"
 
@@ -66,6 +70,18 @@ def make_points():
                   + [("extrap", int(i)) for i in np.argsort(pts["extrap"][:, 0])[:25]]}
     pts["sym"] = np.array([pts[s][i] for s, i in idx["sym"]]) * [-1, 1, 1, 1]
     pts["tol"] = np.array([pts[s][i] for s, i in idx["tol"]])
+    # added 2026-10-30 after the first ANN runs (worst errors at the edges of the box); the sets above are unchanged
+    pts["train_ext"] = scale(qmc.Sobol(4, scramble=True, seed=5404).random_base2(12)[2800:3300], DV_MAIN)
+    u = qmc.Sobol(4, scramble=True, seed=5405).random_base2(11)
+    lo, hi = np.log10(DV_MAIN)
+    wide = np.empty_like(u)
+    wide[:, 0] = 10 ** (lo + u[:, 0] * (hi + 0.1 * (hi - lo) - lo))
+    for j, k in enumerate(("vcm", "vdd", "temp"), 1):
+        a, b = RANGES[k]
+        wide[:, j] = a - 0.1 * (b - a) + u[:, j] * 1.2 * (b - a)
+    inside = (wide[:, 0] <= DV_MAIN[1]) & np.all([(wide[:, j] >= RANGES[k][0]) & (wide[:, j] <= RANGES[k][1])
+                                                  for j, k in enumerate(("vcm", "vdd", "temp"), 1)], 0)
+    pts["guard"] = wide[~inside][:500]
     os.makedirs(DSET, exist_ok=True)
     for name, p in pts.items():
         np.savetxt(os.path.join(DSET, f"points_{name}.csv"), p, delimiter=",", fmt="%.10g",

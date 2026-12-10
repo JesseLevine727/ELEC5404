@@ -10,11 +10,11 @@
 \usepackage{helvet}
 \renewcommand{\familydefault}{\sfdefault}
 \usetikzlibrary{positioning, calc, arrows.meta, fit, backgrounds}
-\definecolor{mlp}{HTML}{EB6834}
-\definecolor{kbnn}{HTML}{2A78D6}
-\definecolor{ink2}{HTML}{52514E}
-\definecolor{edge}{HTML}{C3C2B7}
-\definecolor{shade}{HTML}{F0EFEC}
+\colorlet{mlp}{black}
+\colorlet{kbnn}{black}
+\colorlet{ink2}{black!85}
+\colorlet{edge}{black!45}
+\colorlet{shade}{black!7}
 \begin{document}
 \begin{tikzpicture}[font=\footnotesize, >={Stealth[length=4pt]},
     neuron/.style={circle, draw, line width=0.6pt, minimum size=11pt, inner sep=0},
@@ -25,7 +25,7 @@
 
 % ============================== (a) MLP ==============================
 \begin{scope}[shift={(0,0)}]
-  \node[font=\small\bfseries, anchor=west] at (-1.9,6.75) {(a) MLP (3 layers, 352 weights)};
+  \node[font=\small\bfseries, anchor=west] at (-1.9,6.75) {(a) MLP (3 layers, 352 parameters)};
   \foreach \y/\t [count=\i] in {3.9/{log$_{10}|\Delta V_\text{in}|$}, 3.0/VCM, 2.1/VDD, 1.2/T}
     \node[io, label={[font=\scriptsize]left:\t}] (a\i) at (0,\y) {};
   \foreach \y [count=\i] in {4.4, 3.6, 2.8, 1.6, 0.8}
@@ -44,7 +44,7 @@
 
 % ============================== (b) KBNN ==============================
 \begin{scope}[shift={(6.3,0)}]
-  \node[font=\small\bfseries, anchor=west] at (-1.9,6.75) {(b) KBNN (4 layers, 381 weights)};
+  \node[font=\small\bfseries, anchor=west] at (-1.9,6.75) {(b) KBNN (4 layers, 381 parameters)};
   % layer 1: inputs z = (VCM, VDD, T) and |dVin|
   \foreach \y/\t [count=\i] in {5.0/VCM, 4.4/VDD, 3.8/T}
     \node[io, label={[font=\scriptsize]left:\t}] (z\i) at (0,\y) {};
@@ -68,8 +68,8 @@
     \foreach \i in {1,2,3} \foreach \j in {1,...,4} \draw[w] (z\i) -- (c\j);
     \foreach \j in {1,...,4} \draw[w] (v) -- (c\j);
   \end{scope}
-  \node[font=\scriptsize, text=kbnn, anchor=south] at (PB.north) {parameter block: 25 ReLU, sees $z$ only};
-  \node[font=\scriptsize, text=kbnn, anchor=north, align=center] at ($(CB.south)+(0.35,0)$) {correction block\\25 ReLU, sees $v$, $z$};
+  \node[font=\scriptsize, text=kbnn, anchor=south] at (PB.north) {parameter block (25 ReLU)};
+  \node[font=\scriptsize, text=kbnn, anchor=north, align=center] at ($(CB.south)+(0.35,0)$) {correction block\\(25 ReLU)};
   % layer 3: linear outputs (softplus keeps tau and s positive)
   \foreach \y/\t [count=\i] in {5.75/t_0, 5.05/\tau, 4.35/E_0, 3.65/s}
     \node[lin=kbnn, minimum size=15pt, font=\scriptsize] (q\i) at (4.75,\y) {$\t$};

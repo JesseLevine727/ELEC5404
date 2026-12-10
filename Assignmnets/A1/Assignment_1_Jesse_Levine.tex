@@ -1,0 +1,397 @@
+% Compile from this directory: pdflatex Assignment_1_Jesse_Levine.tex
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.85in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=5pt]{caption}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\pgfplotsset{compat=1.18}
+
+\hypersetup{
+  pdftitle={Neural Network Assignment 1},
+  pdfauthor={Jesse Levine},
+  pdfsubject={ELEC 5404: Neural Networks for High-Speed/High-Frequency Circuit Design}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\textfloatsep}{10pt}
+\setlength{\intextsep}{9pt}
+\setlength{\abovedisplayskip}{8pt}
+\setlength{\belowdisplayskip}{8pt}
+\newcommand{\sig}{\sigma}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\definecolor{curveblue}{RGB}{36,75,138}
+
+% Every diagram and plot below is drawn directly by TikZ/PGFPlots.
+% No external images, sampled data files, or shell escape are required.
+\tikzset{
+  neuron/.style={circle,draw,thick,minimum size=7mm,inner sep=1pt},
+  input neuron/.style={neuron,minimum size=5.5mm},
+  connection/.style={-{Stealth[length=2mm]},semithick},
+  weight/.style={font=\small,fill=white,inner sep=1.5pt},
+  bias/.style={font=\small,inner sep=1pt},
+  layer/.style={font=\small\bfseries}
+}
+\pgfplotsset{
+  assignment plot/.style={
+    width=0.94\linewidth,height=5.0cm,
+    axis lines=box,grid=major,grid style={black!12},
+    tick label style={font=\small},label style={font=\small},
+    xlabel={$x$},ylabel={$y$},
+    every axis plot/.append style={line width=1.1pt},
+    clip=true
+  }
+}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \centering
+  \vspace*{2.24cm}
+  {\Huge\bfseries Assignment \#1\par}
+  \vspace{0.05cm}
+  {\LARGE\itshape ELEC 5404\par}
+  \vspace{1.85cm}
+  {\LARGE Jesse Levine (101185127)\par}
+\end{titlepage}
+\pagenumbering{arabic}
+\hypersetup{pageanchor=true}
+
+\section*{Question 1: Multilayer perceptron}
+\subsection*{(i) Network output}
+
+The network has one input, two sigmoid hidden neurons, and one linear output.
+Its weights are
+\[
+\mathbf w=[v_0\;v_1\;v_2\;w_{10}\;w_{11}\;w_{20}\;w_{21}]^{T}
+=[0\;0.1\;0.5\;0\;-1\;1\;0.2]^{T}.
+\]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[input neuron] (in) at (0,0) {};
+  \node[neuron] (h1) at (4,1.1) {$z_1$};
+  \node[neuron] (h2) at (4,-1.1) {$z_2$};
+  \node[neuron] (out) at (8,0) {$\sum$};
+  \node[layer] at (0,2.5) {Input};
+  \node[layer] at (4,2.5) {Sigmoid hidden layer};
+  \node[layer] at (8,2.5) {Linear output};
+  \draw[connection] (-1,0) node[left] {$x$} -- (in);
+  \draw[connection] (in) -- node[weight,above,sloped] {$w_{11}=-1$} (h1);
+  \draw[connection] (in) -- node[weight,below,sloped] {$w_{21}=0.2$} (h2);
+  \draw[connection] (h1) -- node[weight,above,sloped] {$v_1=0.1$} (out);
+  \draw[connection] (h2) -- node[weight,below,sloped] {$v_2=0.5$} (out);
+  \draw[connection] (4,1.95) node[bias,above] {$w_{10}=0$} -- (h1.north);
+  \draw[connection] (4,-0.25) node[bias,above] {$w_{20}=1$} -- (h2.north);
+  \draw[connection] (8,1.05) node[bias,above] {$v_0=0$} -- (out.north);
+  \draw[connection] (out) -- (9.15,0) node[right] {$y$};
+\end{tikzpicture}
+\caption{The $1$--$2$--$1$ MLP. Bias arrows indicate additive bias terms.}
+\end{figure}
+
+I begin by defining the sigmoid and forward equations as
+\begin{gather*}
+\sig(a)=\frac{1}{1+e^{-a}},\qquad
+a_1=w_{10}+w_{11}x,\quad a_2=w_{20}+w_{21}x,\\
+z_1=\sig(a_1),\qquad z_2=\sig(a_2),\qquad
+y=v_0+v_1z_1+v_2z_2.
+\end{gather*}
+
+\textbf{For $x=0$:}
+\begin{align*}
+a_1&=0+(-1)(0)=0,
+&z_1&=\frac{1}{1+e^0}=0.5,\\
+a_2&=1+0.2(0)=1,
+&z_2&=\frac{1}{1+e^{-1}}\approx0.731.
+\end{align*}
+Therefore,
+\[
+y(0)=0+0.1\left(\frac12\right)+\frac{0.5}{1+e^{-1}}
+\quad\Longrightarrow\quad \boxed{y(0)\approx0.4155}.
+\]
+
+\textbf{For $x=1$:}
+\begin{align*}
+a_1&=0+(-1)(1)=-1,
+&z_1&=\frac{1}{1+e^{1}}\approx0.2689,\\
+a_2&=1+0.2(1)=1.2,
+&z_2&=\frac{1}{1+e^{-1.2}}\approx0.7685.
+\end{align*}
+Hence,
+\[
+y(1)=0+\frac{0.1}{1+e^{1}}+\frac{0.5}{1+e^{-1.2}}
+\quad\Longrightarrow\quad \boxed{y(1)\approx0.41114}.
+\]
+
+\clearpage
+\subsection*{(ii) Derivatives with respect to the weights}
+
+For the output weights, the hidden outputs are constant with respect to
+$v_0,v_1,v_2$, giving
+\[
+\boxed{\pd{y}{v_0}=1,\qquad \pd{y}{v_1}=z_1,\qquad \pd{y}{v_2}=z_2.}
+\]
+
+For the hidden-layer weights, I use the following property:
+\[
+\sig'(a)=\sig(a)[1-\sig(a)]=z(1-z).
+\]
+And using chain rule for the first hidden bias:
+\[
+\pd{y}{w_{10}}
+=\pd{y}{z_1}\pd{z_1}{a_1}\pd{a_1}{w_{10}}
+=v_1z_1(1-z_1)(1).
+\]
+Since $\partial a_1/\partial w_{11}=x$, the corresponding input-weight
+derivative includes an additional factor of $x$. Applying the same steps
+to both hidden neurons gives
+\[
+\boxed{
+\begin{aligned}
+\pd{y}{w_{10}}&=v_1z_1(1-z_1),
+&\pd{y}{w_{11}}&=xv_1z_1(1-z_1),\\[3pt]
+\pd{y}{w_{20}}&=v_2z_2(1-z_2),
+&\pd{y}{w_{21}}&=xv_2z_2(1-z_2).
+\end{aligned}}
+\]
+
+When $x=0$,
+\[
+\pd{y}{w_{10}}=0.1(0.5)(0.5)=0.025,\qquad
+\pd{y}{w_{20}}\approx0.5(0.731)(1-0.731)\approx0.0983.
+\]
+When $x=1$,
+\begin{align*}
+\pd{y}{w_{10}}&\approx0.1(0.2689)(1-0.2689)\approx0.01966,\\
+\pd{y}{w_{20}}&\approx0.5(0.7685)(1-0.7685)\approx0.0889.
+\end{align*}
+
+\begin{table}[H]
+\centering
+\caption{Output derivatives in the order of the given weight vector.}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{lrr}
+\toprule
+Derivative & $x=0$ & $x=1$\\
+\midrule
+$\partial y/\partial v_0$    & $1$       & $1$\\
+$\partial y/\partial v_1$    & $1/2$     & $0.2689$\\
+$\partial y/\partial v_2$    & $0.731$   & $0.7685$\\
+$\partial y/\partial w_{10}$ & $0.025$   & $0.01966$\\
+$\partial y/\partial w_{11}$ & $0$       & $0.01966$\\
+$\partial y/\partial w_{20}$ & $0.0983$  & $0.0889$\\
+$\partial y/\partial w_{21}$ & $0$       & $0.0889$\\
+\bottomrule
+\end{tabular}
+\end{table}
+At $x=0$, the input-weight derivatives vanish because their input signal
+is zero. At $x=1$, each input-weight derivative equals the corresponding
+hidden-bias derivative.
+
+\clearpage
+\section*{Question 2: RBF error gradients}
+
+For $\mathbf x,\mathbf u_i\in\R^n$, the network and per-sample error are
+\begin{gather*}
+y_j=\sum_{i=1}^{H}c_{ji}R_i(\mathbf x),\qquad
+R_i(\mathbf x)=\exp\left(-\frac{\|\mathbf x-\mathbf u_i\|^2}{2\sigma_i^2}\right),\\
+E=\frac12\sum_{j=1}^{m}(y_j-\hat y_j)^2.
+\end{gather*}
+The trainable parameters are $c_{ji}$, $\mathbf u_i$, and $\sigma_i>0$.
+The input and target are held fixed during differentiation.
+
+\textbf{Output weights.} Since
+$\partial E/\partial y_j=y_j-\hat y_j$ and
+$\partial y_j/\partial c_{ji}=R_i$, the chain rule gives
+\[
+\boxed{\pd{E}{c_{ji}}=(y_j-\hat y_j)R_i(\mathbf x).}
+\]
+For the remaining derivatives, I collect the contributions from all outputs:
+\[
+\delta_i\equiv\pd{E}{R_i}
+=\sum_{j=1}^{m}\pd{E}{y_j}\pd{y_j}{R_i}
+=\sum_{j=1}^{m}(y_j-\hat y_j)c_{ji}.
+\]
+
+\textbf{Gaussian centres.} Define
+$D_i=\|\mathbf x-\mathbf u_i\|^2=\sum_{k=1}^{n}(x_k-u_{ik})^2$
+and $a_i=-D_i/(2\sigma_i^2)$, so that $R_i=e^{a_i}$. For one coordinate,
+\[
+\pd{D_i}{u_{ik}}=-2(x_k-u_{ik}),\qquad
+\pd{a_i}{u_{ik}}=\frac{x_k-u_{ik}}{\sigma_i^2},\qquad
+\pd{R_i}{u_{ik}}=R_i\frac{x_k-u_{ik}}{\sigma_i^2}.
+\]
+Thus $\partial E/\partial u_{ik}=\delta_iR_i(x_k-u_{ik})/\sigma_i^2$.
+Collecting all $n$ coordinates gives the centre gradient:
+\[
+\boxed{\nabla_{\mathbf u_i}E
+=\frac{\delta_iR_i(\mathbf x)}{\sigma_i^2}(\mathbf x-\mathbf u_i).}
+\]
+
+\textbf{Gaussian widths.} Holding $D_i$ fixed,
+\[
+\pd{a_i}{\sigma_i}
+=\pd{}{\sigma_i}\left(-\frac{D_i}{2}\sigma_i^{-2}\right)
+=\frac{D_i}{\sigma_i^3},\qquad
+\pd{R_i}{\sigma_i}=R_i\frac{D_i}{\sigma_i^3}.
+\]
+Therefore,
+\[
+\boxed{\pd{E}{\sigma_i}
+=\pd{E}{R_i}\pd{R_i}{\sigma_i}
+=\frac{\delta_iR_i(\mathbf x)}{\sigma_i^3}
+\|\mathbf x-\mathbf u_i\|^2.}
+\]
+These expressions therefore provide the gradients for the output weights, centre
+vectors, and widths in a gradient-based training algorithm.
+
+\clearpage
+\section*{Question 3: Function approximation}
+\subsection*{(i) MLP with sigmoid hidden neurons}
+
+The approximate plateau levels are $0.5,-1.5,4.5,3.5$, with three
+transitions centred near $t_1=-7$, $t_2=5$, and $t_3=15$.
+Since there are three transitions: I set three hidden neurons and choose
+\[
+v_0=0.5,\qquad
+v_1=-1.5-0.5=-2,\qquad
+v_2=4.5-(-1.5)=6,\qquad
+v_3=3.5-4.5=-1.
+\]
+Using $z_i=\sig(w_{i1}(x-t_i))$, giving $w_{i0}=-w_{i1}t_i$.
+Since $\sig(-3)\approx0.047$ and $\sig(3)\approx0.953$, a transition
+width $\Delta x_i$ gives $w_{i1}\approx6/\Delta x_i$.
+Using rough widths $(2,6,3)$ gives the following parameters:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{crrrr}
+\toprule
+Neuron $i$ & Centre $t_i$ & Input weight $w_{i1}$ & Bias $w_{i0}$ & Output weight $v_i$\\
+\midrule
+1 & $-7$ & $3$ & $21$  & $-2$\\
+2 & $5$  & $1$ & $-5$  & $6$\\
+3 & $15$ & $2$ & $-30$ & $-1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Hence the approximation is
+\[
+\boxed{y_{\mathrm{MLP}}(x)=0.5-2\sig(3x+21)+6\sig(x-5)-\sig(2x-30).}
+\]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[input neuron] (in) at (0,0) {};
+  \node[neuron] (h1) at (4,1.35) {$z_1$};
+  \node[neuron] (h2) at (4,0) {$z_2$};
+  \node[neuron] (h3) at (4,-1.35) {$z_3$};
+  \node[neuron] (out) at (8,0) {$\sum$};
+  \node[layer] at (0,2.65) {Input};
+  \node[layer] at (4,2.65) {Sigmoid hidden layer};
+  \node[layer] at (8,2.65) {Linear output};
+  \draw[connection] (-1,0) node[left] {$x$} -- (in);
+  \draw[connection] (in) -- node[weight,above,sloped,pos=0.4] {$w_{11}=3$} (h1);
+  \draw[connection] (in) -- node[weight,above,pos=0.4] {$w_{21}=1$} (h2);
+  \draw[connection] (in) -- node[weight,below,sloped,pos=0.4] {$w_{31}=2$} (h3);
+  \draw[connection] (h1) -- node[weight,above,sloped,pos=0.6] {$v_1=-2$} (out);
+  \draw[connection] (h2) -- node[weight,above,pos=0.6] {$v_2=6$} (out);
+  \draw[connection] (h3) -- node[weight,below,sloped,pos=0.6] {$v_3=-1$} (out);
+  \draw[connection] (4,2.08) node[bias,above] {$w_{10}=21$} -- (h1.north);
+  \draw[connection] (4,0.73) node[bias,above] {$w_{20}=-5$} -- (h2.north);
+  \draw[connection] (4,-0.62) node[bias,above] {$w_{30}=-30$} -- (h3.north);
+  \draw[connection] (8,1.05) node[bias,above] {$v_0=0.5$} -- (out.north);
+  \draw[connection] (out) -- (9.15,0) node[right] {$y$};
+\end{tikzpicture}
+\caption{The $1$--$3$--$1$ MLP with the chosen approximate weights and biases.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[assignment plot,xmin=-15,xmax=25,ymin=-2,ymax=5,
+  xtick={-15,-10,-5,0,5,10,15,20,25},ytick={-2,-1,0,1,2,3,4,5}]
+  \addplot[curveblue,domain=-15:25,samples=501]
+    {0.5 - 2/(1+exp(-(3*x+21))) + 6/(1+exp(-(x-5))) - 1/(1+exp(-(2*x-30)))};
+\end{axis}
+\end{tikzpicture}
+\caption{The MLP approximation evaluated directly from its analytical expression.}
+\end{figure}
+
+\clearpage
+\subsection*{(ii) RBF network with Gaussian hidden neurons}
+
+The graph has a baseline near $2$, a dip to $-3$ centred at $x=10$, and
+a peak to $12$ centred at $x=20$. Similarly to (i): two peaks/centers, I set two Gaussian neurons:
+\[
+R_i(x)=\exp\left(-\frac{(x-u_i)^2}{2\sigma_i^2}\right),\qquad
+y=b+c_1R_1+c_2R_2.
+\]
+I set $b=2$, centres $(u_1,u_2)=(10,20)$, and weights
+$c_1=-3-2=-5$, $c_2=12-2=10$. 
+
+To estimate the widths, I measure each feature halfway from its baseline
+to its extremum: $y=-0.5$ for the dip and $y=7$ for the peak.
+If $d$ is the distance from the centre to a half-height point, then
+\[
+\frac12=e^{-d^2/(2\sigma_i^2)}
+\quad\Longrightarrow\quad
+W_i=2d=2\sqrt{2\ln2}\,\sigma_i\approx2.355\sigma_i.
+\]
+The graph gives rough full widths $W_1\approx3.5$ and $W_2\approx1.7$,
+so choose $\sigma_1\approx1.5$ and $\sigma_2\approx0.7$. Thus,
+\[
+\boxed{y_{\mathrm{RBF}}(x)
+=2-5\exp\left(-\frac{(x-10)^2}{2(1.5)^2}\right)
++10\exp\left(-\frac{(x-20)^2}{2(0.7)^2}\right).}
+\]
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[input neuron] (in) at (0,0) {};
+  \node[neuron] (h1) at (4,1.1) {$R_1$};
+  \node[neuron] (h2) at (4,-1.1) {$R_2$};
+  \node[neuron] (out) at (8,0) {$\sum$};
+  \node[layer] at (0,2.25) {Input};
+  \node[layer] at (4,2.25) {Gaussian hidden layer};
+  \node[layer] at (8,2.25) {Linear output};
+  \draw[connection] (-1,0) node[left] {$x$} -- (in);
+  \draw[connection] (in) -- (h1);
+  \draw[connection] (in) -- (h2);
+  \node[font=\small,above=2mm of h1] {$u_1=10,\ \sigma_1=1.5$};
+  \node[font=\small,below=2mm of h2] {$u_2=20,\ \sigma_2=0.7$};
+  \draw[connection] (h1) -- node[weight,above,sloped] {$c_1=-5$} (out);
+  \draw[connection] (h2) -- node[weight,below,sloped] {$c_2=10$} (out);
+  \draw[connection] (8,1.05) node[bias,above] {$b=2$} -- (out.north);
+  \draw[connection] (out) -- (9.15,0) node[right] {$y$};
+\end{tikzpicture}
+\caption{The $1$--$2$--$1$ RBF network. Each hidden neuron receives $x$ directly.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[assignment plot,xmin=0,xmax=30,ymin=-5,ymax=15,
+  xtick={0,5,10,15,20,25,30},ytick={-5,0,5,10,15}]
+  \addplot[black!45,dashed,line width=0.7pt,domain=0:30,samples=2] {2};
+  \addplot[curveblue,domain=0:30,samples=601]
+    {2 - 5*exp(-((x-10)^2)/(2*1.5^2)) + 10*exp(-((x-20)^2)/(2*0.7^2))};
+\end{axis}
+\end{tikzpicture}
+\caption{The RBF approximation. The dashed line marks the output bias $b=2$.}
+\end{figure}
+
+\end{document}

@@ -1,5 +1,7 @@
 # How the network sizes were chosen (width and depth)
 
+The general, architecture-independent version of this procedure is `SIZING_METHOD.md`.
+
 Record of the sizing process for the three model families, 2026-10-30. All numbers are RMS relative error over (t_d, E), in %, mean over 5 seeds, unless stated. Weights include biases. Training set: 2800 points × 2 outputs = 5600 target values.
 
 **Final result:**
