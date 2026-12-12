@@ -267,18 +267,27 @@ def fig3():
         axes[0].set_ylabel("RMS relative error (%)")
         save(fig, "fig3a_selection")
 
-        fig, ax = plt.subplots(figsize=(3.5, 1.98), layout="constrained")
-        with np.load(os.path.join(RESULTS, "exp_08_cost_hist.npz")) as history:
-            for family, (name, gray, line, marker) in REPORT_MODELS.items():
-                epochs = history[f"{family}_batch5_step"] + 1
-                error = history[f"{family}_batch5_val_rms"]
-                ax.fill_between(epochs, error.min(1), error.max(1), color=gray, alpha=0.14, lw=0)
-                ax.plot(epochs, np.median(error, axis=1), color=gray, ls=line, lw=1.3,
-                        marker=marker, ms=3.2, markevery=0.23, label=name)
-        ax.axhline(E_D, color="0.52", lw=0.8, ls=":")
-        ax.set(xscale="log", yscale="log", xlabel="Training epoch", ylabel="Validation RMS error (%)")
-        log_ticks(ax, [0.5, 1, 5, 10, 30])
-        ax.legend(loc="upper right", fontsize=7.5)
+        fig, axes = plt.subplots(1, 2, sharex=True, sharey=True, figsize=(3.5, 1.98),
+                                 layout="constrained")
+        with np.load(os.path.join(RESULTS, "exp_06_target_hist.npz")) as history:
+            for ax, (family, (name, gray, _line, marker)) in zip(axes, REPORT_MODELS.items()):
+                epochs = history[f"{family}_hist_step"] + 1
+                sel = history[f"{family}_widths"] == final[family]["size"]
+                tr = 100.0 * np.sqrt(history[f"{family}_hist_train"][:, sel])
+                va = 100.0 * np.sqrt(history[f"{family}_hist_val"][:, sel])
+                marks = np.unique(np.clip(np.searchsorted(epochs, [1, 20, 100, 1000, 10000, 60000]), 0, len(epochs) - 1))
+                ax.axhline(E_D, color="0.52", lw=0.8, ls=":")
+                ax.fill_between(epochs, va.min(1), va.max(1), color="0.15", alpha=0.13, lw=0)
+                ax.plot(epochs, np.median(va, axis=1), color="0.10", ls="-", lw=1.1,
+                        marker=marker, ms=2.8, markevery=marks, zorder=4, label="Validation")
+                ax.plot(epochs, np.median(tr, axis=1), color="0.48", ls="--", lw=0.95,
+                        marker=marker, ms=2.8, mfc="white", mec="0.48", mew=0.75,
+                        markevery=marks, zorder=3, label="Training")
+                ax.set(xscale="log", yscale="log", xlabel="Training epoch", title=name)
+                ax.set_xticks([1, 1e2, 1e4])
+                log_ticks(ax, [0.5, 1, 5, 10, 30])
+        axes[0].set_ylabel("RMS relative error (%)")
+        axes[1].legend(loc="upper right", fontsize=6.8)
         save(fig, "fig3b_training")
 
 

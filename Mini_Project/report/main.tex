@@ -28,7 +28,7 @@ comparison $E$. Trained on 2,800 samples over $|\Delta V_{\mathrm{in}}| \in [100
 352-parameter MLP and 381-parameter KBNN achieve identical 0.45\% average delay error on the
 600-point in-range test set. On a 500-point extrapolation set covering $1$--$100\,\mu\mathrm{V}$,
 average delay error rises to 4.16\% (16.44\% mean maximum error) for the MLP, whereas the KBNN retains
-0.61\% average error (2.88\% worst case). Applied to a 10-bit asynchronous SAR ADC across nine
+0.61\% average error (2.88\% mean maximum error). Applied to a 10-bit asynchronous SAR ADC across nine
 $(V_{\mathrm{DD}}, T)$ corners for a $10^{-9}$ metastability target, the KBNN predicts the maximum
 sampling rate within 0.5\% and the error rate within a factor of three (0.38--1.77), whereas the
 MLP underestimates the sampling-rate limit by up to 5.7\% and overestimates the error rate by up
@@ -99,7 +99,7 @@ knowledge-based neural networks.
 
 \begin{figure*}[!t]
   \centering
-  \includegraphics[width=0.8\textwidth]{fig2_structures.pdf}
+  \includegraphics[width=0.76\textwidth]{fig2_structures.pdf}
   \caption{Comparison of the (a) multilayer perceptron (MLP) and (b) knowledge-based
     neural network (KBNN) architectures.}
   \label{fig:architectures}
@@ -186,9 +186,10 @@ knowledge improves predictions beyond the training domain.
 
 \section{Training and Network Selection}
 Both architectures are trained over a range of hidden-layer sizes, with five independent runs
-conducted for each size. Each run uses full-batch Adam for 60,000 epochs, retaining the parameters
-corresponding to the lowest validation error. Network performance is assessed using the RMS
-relative error across both outputs,
+conducted for each size. Each run uses full-batch Adam for 60,000 epochs, with a cosine learning
+rate schedule from $3\times 10^{-3}$ to $3\times 10^{-5}$. The parameters corresponding to the
+lowest validation error are retained. Network performance is assessed using the RMS relative error
+across both outputs,
 \[
   \varepsilon_{\mathrm{RMS}} =
   \sqrt{\frac{1}{2N}\sum_{i=1}^{N}
@@ -203,12 +204,13 @@ and energy, respectively.
 \begin{figure}[!t]
   \centering
   \subfloat[\label{fig:size-sweep}]{%
-    \includegraphics[width=\columnwidth]{fig3a_selection.pdf}}\par
+    \includegraphics[width=0.87\columnwidth]{fig3a_selection.pdf}}\par
   \subfloat[\label{fig:training-curves}]{%
-    \includegraphics[width=\columnwidth]{fig3b_training.pdf}}
-  \caption{(a) Mean training (open) and validation (filled) errors across five runs.
-    Vertical lines mark the smallest networks meeting the 0.5\% target on both sets.
-    (b) Validation error during training for the selected networks (median and range across five runs).}
+    \includegraphics[width=0.87\columnwidth]{fig3b_training.pdf}}
+  \caption{(a) Mean training and validation errors across five runs. Vertical lines mark the
+    smallest networks meeting the 0.5\% error target on both sets. (b) Training and validation
+    errors of the selected networks (medians over five runs; shading indicates the validation
+    error range).}
   \label{fig:network-selection}
 \end{figure}
 
@@ -218,10 +220,36 @@ relative error below 0.5\% on both the training and validation sets is selected.
 with 50 hidden neurons (352 parameters) and a KBNN with 25 hidden neurons per block
 (381 parameters).
 
-Fig.~\ref{fig:network-selection}(b) shows the validation error during training for the selected
-networks. Both exhibit similar convergence behaviour and attain comparable validation errors. The
-two architectures can therefore be compared in extrapolation at similar model complexity and
-in-range accuracy.
+Fig.~\ref{fig:network-selection}(b) shows the training and validation errors for the selected
+networks. Both architectures exhibit similar convergence behaviour, reaching the 0.5\% validation
+error target within approximately 12,000 epochs, with little separation between training and
+validation errors. As shown in Table~\ref{tab:training}, the KBNN requires approximately 2.4 times longer to train and
+incurs a greater inference cost. Nevertheless, both networks evaluate the comparator
+response several orders of magnitude faster than a Spectre transient simulation (approximately
+$0.3\,\mathrm{s}$). The selected networks thus provide comparable in-range accuracy and model
+complexity for the extrapolation study that follows.
+
+\begin{table}[!t]
+  \centering
+  \caption{Training and inference performance of the selected networks. Epoch counts to the 0.5\%
+    validation error target are medians over five runs. Training times are for standalone runs;
+    inference times are per sample (CPU: single sample; GPU: batch of $10^5$).}
+  \label{tab:training}
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Quantity & MLP & KBNN \\
+    \midrule
+    Hardware (GPU / CPU) & \multicolumn{2}{c}{RTX~5080 / Ryzen~9~9950X} \\
+    Framework / precision & \multicolumn{2}{c}{PyTorch / FP32} \\
+    \addlinespace
+    Epochs to 0.5\% val.\ RMS & 11,120 & 11,760 \\
+    Time per epoch (ms) & 0.31 & 0.75 \\
+    Training time per run (s) & 18.7 & 44.8 \\
+    Inference, CPU / GPU & 9.1~$\mu$s / 1.3~ns & 45.0~$\mu$s / 2.3~ns \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \section{Extrapolation Performance}
 Fig.~\ref{fig:delay-generalization}(a) compares the predicted comparator delay of both networks
@@ -234,9 +262,9 @@ conditions considered.
 \begin{figure}[!t]
   \centering
   \subfloat[\label{fig:nominal-delay}]{%
-    \includegraphics[width=\columnwidth]{fig4a_nominal_delay.pdf}}\par
+    \includegraphics[width=0.87\columnwidth]{fig4a_nominal_delay.pdf}}\par
   \subfloat[\label{fig:delay-error}]{%
-    \includegraphics[width=\columnwidth]{fig4b_delay_error.pdf}}
+    \includegraphics[width=0.87\columnwidth]{fig4b_delay_error.pdf}}
   \caption{(a) Spectre and predicted delay at $V_{\mathrm{DD}}=1.0$~V,
     $V_{\mathrm{CM}}=0.5$~V, and $27\,^{\circ}\mathrm{C}$, using the run with the lowest validation error
     for each model. (b) Mean absolute delay error by input magnitude across test conditions and five runs.
@@ -304,7 +332,7 @@ threshold-sum calculation was verified against Monte Carlo simulations, with agr
 
 \begin{figure}[!t]
   \centering
-  \includegraphics[width=\columnwidth]{fig5_metastability.pdf}
+  \includegraphics[width=0.87\columnwidth]{fig5_metastability.pdf}
   \caption{Predicted 10-bit SAR ADC metastability error rate per conversion versus
     sampling rate at $V_{\mathrm{DD}}=1.0$~V, $V_{\mathrm{CM}}=0.5$~V, and
     $27\,^{\circ}\mathrm{C}$ (median and range across five runs). Open circles show
@@ -349,7 +377,7 @@ by 4.9\% and the KBNN by only 0.2\%.
 Table~\ref{tab:corners} extends this comparison to nine supply voltage and temperature
 combinations. Across these conditions, the KBNN predicts the maximum sampling rate to within 0.5\%
 and the MER at the Spectre-derived maximum sampling rate to within a factor of three. In contrast,
-the MLP overestimates the MER by more than four orders of magnitude. Thus, comparable in-range
+the MLP overestimates the MER by up to a factor of $1.5\times 10^{4}$. Thus, comparable in-range
 modelling accuracy does not necessarily translate into comparable accuracy in circuit-level
 predictions that rely on extrapolation.
 
