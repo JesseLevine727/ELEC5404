@@ -1,0 +1,134 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[letterpaper,top=.94in,bottom=.73in,left=.86in,right=.86in,headheight=25pt,headsep=21pt,footskip=25pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,xcolor,microtype,fancyhdr}
+\usepackage[scale=.92]{tgheros}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Question 4 - Wavelet Neural Network Gradient Derivation},pdfsubject={ELEC 5404}}
+\definecolor{accent}{HTML}{155476}
+\definecolor{rulegray}{HTML}{BDCED9}
+\definecolor{ink}{HTML}{122332}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{accent}ELEC 5404 \quad / \quad Question 4}
+\fancyhead[R]{\sffamily\small\color{accent}\thepage\ of 2}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height .55pt\hfill}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\fboxsep}{6pt}
+\setlength{\fboxrule}{.7pt}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\step}[2]{\par\noindent{\large\bfseries\sffamily{\color{accent}Step #1}\quad #2}\par\nobreak\vspace{4pt}}
+\newcommand{\result}[1]{\[\fcolorbox{accent}{white}{$\displaystyle\enspace #1\enspace$}\]}
+\newcommand{\sumout}{\left[\sum_{j=1}^{m}(y_j-d_j)w_{jk}\right]}
+\newcommand{\common}{(\gamma_k^2-n-2)\,e^{-\gamma_k^2/2}}
+\begin{document}
+\color{ink}
+\setlength{\abovedisplayskip}{8pt}
+\setlength{\belowdisplayskip}{8pt}
+\setlength{\abovedisplayshortskip}{6pt}
+\setlength{\belowdisplayshortskip}{7pt}
+{\sffamily\bfseries\LARGE Wavelet neural network gradient derivation\par}
+\medskip
+We need the derivatives of the training error \(E\) with respect to the output biases \(w_{j0}\),
+output weights \(w_{jk}\), translations \(t_{ki}\) and dilations \(a_k\).
+\par\vspace{15pt}
+\step{1}{Simplify the notation}
+The wavelet depends on \(\gamma_k^2\), so we can work directly with the squared distance.
+For \(a_k\ne0\), let
+\[
+q_k=\gamma_k^2=\sum_{i=1}^{n}\left(\frac{x_i-t_{ki}}{a_k}\right)^2,
+\qquad
+\phi_k=(q_k-n)\,e^{-q_k/2}.
+\]
+The output of neuron \(j\) and the training error are
+\[
+y_j=w_{j0}+\sum_{k=1}^{H} w_{jk}\phi_k,
+\qquad
+E=\frac12\sum_{j=1}^{m}(y_j-d_j)^2.
+\]
+Differentiating \(E\) with respect to \(y_j\) gives
+\[
+\pd{E}{y_j}=\frac12\cdot 2(y_j-d_j)=y_j-d_j.
+\]
+\vfill
+\step{2}{Gradient with respect to the output bias \(w_{j0}\)}
+Only \(y_j\) depends on \(w_{j0}\). By the chain rule,
+\[
+\pd{E}{w_{j0}}=\pd{E}{y_j}\,\pd{y_j}{w_{j0}}.
+\]
+The bias enters \(y_j\) with coefficient \(1\). Hence
+\[
+\pd{y_j}{w_{j0}}=1
+\qquad\Longrightarrow\qquad
+\pd{E}{w_{j0}}=(y_j-d_j)\cdot 1.
+\]
+\result{\pd{E}{w_{j0}}=y_j-d_j}
+\vfill
+\step{3}{Gradient with respect to the output weight \(w_{jk}\)}
+Applying the chain rule to \(w_{jk}\) gives
+\[
+\pd{E}{w_{jk}}=\pd{E}{y_j}\,\pd{y_j}{w_{jk}}.
+\]
+The coefficient of \(w_{jk}\) in \(y_j\) is \(\phi_k\). Therefore,
+\[
+\pd{y_j}{w_{jk}}=\phi_k=(\gamma_k^2-n)\,e^{-\gamma_k^2/2}.
+\]
+\result{\pd{E}{w_{jk}}=(y_j-d_j)(\gamma_k^2-n)\,e^{-\gamma_k^2/2}}
+\newpage
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\step{4}{Common intermediate derivatives}
+Hidden neuron \(k\) contributes to all \(m\) outputs, so we sum their contributions to the gradient.
+\[
+\pd{E}{\phi_k}
+=\sum_{j=1}^{m}\pd{E}{y_j}\,\pd{y_j}{\phi_k}
+=\sum_{j=1}^{m}(y_j-d_j)w_{jk}.
+\]
+Applying the product rule to \(\phi_k=(q_k-n)e^{-q_k/2}\) gives
+\[
+\begin{aligned}
+\pd{\phi_k}{q_k}
+&=e^{-q_k/2}+(q_k-n)\left(-\frac12\right)e^{-q_k/2}\\[3pt]
+&=\frac12(n+2-q_k)\,e^{-q_k/2}.
+\end{aligned}
+\]
+\vfill
+\step{5}{Gradient with respect to the translation \(t_{ki}\)}
+Only the \(i\)th term in \(q_k\) contains \(t_{ki}\). Differentiating it gives
+\[
+\pd{q_k}{t_{ki}}
+=\frac{2(x_i-t_{ki})}{a_k^2}(-1)
+=-\frac{2(x_i-t_{ki})}{a_k^2}.
+\]
+Substituting the derivatives from Step 4 into the chain rule gives
+\[
+\begin{aligned}
+\pd{E}{t_{ki}}
+&=\pd{E}{\phi_k}\,\pd{\phi_k}{q_k}\,\pd{q_k}{t_{ki}}\\[4pt]
+&=\sumout\frac{n+2-q_k}{2}\,e^{-q_k/2}
+\left(-\frac{2(x_i-t_{ki})}{a_k^2}\right).
+\end{aligned}
+\]
+The factors of \(2\) cancel. Using \(-(n+2-q_k)=q_k-n-2\) and \(q_k=\gamma_k^2\) gives
+\result{\pd{E}{t_{ki}}=\sumout\common\,\frac{x_i-t_{ki}}{a_k^2}}
+\vfill
+\step{6}{Gradient with respect to the dilation \(a_k\)}
+Every term in \(q_k\) contains \(a_k^{-2}\). Differentiating the entire sum gives
+\[
+\pd{q_k}{a_k}
+=-\frac{2}{a_k^3}\sum_{i=1}^{n}(x_i-t_{ki})^2
+=-\frac{2q_k}{a_k}.
+\]
+The chain rule now gives
+\[
+\begin{aligned}
+\pd{E}{a_k}
+&=\pd{E}{\phi_k}\,\pd{\phi_k}{q_k}\,\pd{q_k}{a_k}\\[4pt]
+&=\sumout\frac{n+2-q_k}{2}\,e^{-q_k/2}
+\left(-\frac{2q_k}{a_k}\right).
+\end{aligned}
+\]
+Simplifying and replacing \(q_k\) by \(\gamma_k^2\) gives
+\result{\pd{E}{a_k}=\sumout\common\,\frac{\gamma_k^2}{a_k}}
+\end{document}

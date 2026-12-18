@@ -1,0 +1,290 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[letterpaper,left=.69in,right=.69in,top=.68in,bottom=.66in,headheight=20pt,headsep=10pt,footskip=22pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,array,microtype,fancyhdr}
+\usepackage[scaled=.94]{helvet}
+\usepackage[table]{xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={ELEC 5404 | Question 2 | MLP training calculations},pdfauthor={}}
+\definecolor{ink}{HTML}{14283C}
+\definecolor{blue}{HTML}{005B8C}
+\definecolor{teal}{HTML}{006759}
+\definecolor{line}{HTML}{B5C7D1}
+\definecolor{tint}{HTML}{EAF4F6}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\bfseries\small\color{teal}ELEC 5404\quad / \quad QUESTION 2}
+\fancyhead[R]{\sffamily\small\color{ink}MLP training}
+\fancyfoot[L]{\sffamily\footnotesize\color{ink}Parameter order \enspace $(v_0,v_1,v_2,w_0,w_1,u_0,u_1)^{\mathsf T}$}
+\fancyfoot[R]{\sffamily\footnotesize\color{ink}\thepage\quad / \quad 6}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{line}\leaders\hrule height 0.6pt\hfill}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{2pt}
+\setlength{\tabcolsep}{2.5pt}
+\newcommand{\heading}[2]{{\color{teal}\sffamily\bfseries\large #1}\hspace{10pt}{\sffamily\bfseries\LARGE #2}\par\vspace{4pt}}
+\newcommand{\sect}[1]{\par\vspace{5pt}{\color{teal}\sffamily\bfseries\large #1}\par}
+\newcommand{\sample}[1]{\smallskip{\bfseries\sffamily #1}\par}
+\newcommand{\ans}[1]{\par\smallskip\begingroup\setlength{\fboxsep}{6pt}\colorbox{tint}{\makebox[\dimexpr\linewidth-12pt\relax][c]{\color{blue}#1}}\par\endgroup}
+\newcommand{\vlineq}[2]{\par\smallskip\centerline{\(\displaystyle #1=#2\)}\smallskip}
+\newcommand{\fwd}[9]{\par\noindent
+\(\begin{aligned}
+(x,d)&=(#1,#2) & z_1&=\sigma(#3)=#5, & z_2&=\sigma(#4)=#6
+\end{aligned}\)\par
+\(\displaystyle y=#7=#8,\qquad e=y-#2=#9.\)\par\smallskip}
+\newcommand{\w}{\mathbf w}
+\newcommand{\wt}[1]{\mathbf w^{(#1)}}
+\newcommand{\tr}{^{\mathsf T}}
+\begin{document}
+\color{ink}\arrayrulecolor{line}
+\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+\setlength{\abovedisplayshortskip}{3pt}\setlength{\belowdisplayshortskip}{3pt}
+\raggedbottom
+\heading{(a)}{Sample-by-sample backpropagation, epoch 2}
+\(127\bmod 19=127-6(19)=13\), so \(\lambda=\eta=0.04+13/100=\mathbf{0.17}\) and
+\(\alpha=0.5+13/100=\mathbf{0.63}\).
+Parts (a) and (b) start from the printed Appendix A values. Further rounding is for display only.
+\[
+ z_1=\sigma(w_0+w_1x),\qquad z_2=\sigma(u_0+u_1x),\qquad
+ y=v_0+v_1z_1+v_2z_2,\qquad \sigma(a)=\frac{1}{1+e^{-a}}.
+\]
+With \(e=y-d\), write \(a=v_1 z_1(1-z_1)\) and \(b=v_2 z_2(1-z_2)\). The sample derivatives are
+\[
+J=\nabla_{\w} y=(1,z_1,z_2,a,ax,b,bx)\tr,\qquad g=eJ,\qquad E_i=\tfrac12 e^2 .
+\]
+\sect{Carry the last sample update from Exercise 1}
+Appendix A, p. 5, gives the last sample gradient and the final weights of epoch 1. The previous step used \(\lambda=0.1\) with no momentum, so its update is \(-0.1g_{\rm last}\).
+\vlineq{g_{\rm last}}{(-1.050,\,-0.932,\,-0.785,\,-0.422,\,-0.422,\,0.188,\,0.188)^{\mathsf T}}
+\vlineq{\w_{\rm start}}{(0.178,\,4.130,\,-0.868,\,0.115,\,2.042,\,0.967,\,0.081)^{\mathsf T}}
+\vlineq{\Delta_{\rm prev}=-0.1g_{\rm last}}{(0.1050,\,0.0932,\,0.0785,\,0.0422,\,0.0422,\,-0.0188,\,-0.0188)^{\mathsf T}}
+\sect{Sample 1 using the starting weights}
+\fwd{0}{2}{0.115000}{0.967000}{0.528718}{0.724521}{0.178000+4.130000(0.528718)-0.868000(0.724521)}{1.732722}{-0.267278}
+\[E_1=\tfrac12(-0.267278)^2=0.035719,\quad\Delta_1=-0.17g+0.63\Delta_{\rm prev},\quad \w_{\rm mid}=\w_{\rm start}+\Delta_1.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J$ & $g=eJ$ & $-0.17g$ & $0.63\Delta_{\rm prev}$ & $\Delta_1$ & $\w_{\rm mid}$\\\midrule
+$v_0$ & $1.000000$ & $-0.267278$ & $0.045437$ & $0.066150$ & $0.111587$ & $0.289587$\\
+$v_1$ & $0.528718$ & $-0.141315$ & $0.024023$ & $0.058716$ & $0.082739$ & $4.212739$\\
+$v_2$ & $0.724521$ & $-0.193648$ & $0.032920$ & $0.049455$ & $0.082375$ & $-0.785625$\\
+$w_0$ & $1.029094$ & $-0.275054$ & $0.046759$ & $0.026586$ & $0.073345$ & $0.188345$\\
+$w_1$ & $0$ & $0$ & $0$ & $0.026586$ & $0.026586$ & $2.068586$\\
+$u_0$ & $-0.173244$ & $0.046304$ & $-0.007872$ & $-0.011844$ & $-0.019716$ & $0.947284$\\
+$u_1$ & $0$ & $0$ & $0$ & $-0.011844$ & $-0.011844$ & $0.069156$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\sect{Sample 2 using the updated weights}
+\fwd{1}{4}{2.256931}{1.016440}{0.905247}{0.734279}{0.289587+4.212739(0.905247)-0.785625(0.734279)}{3.526288}{-0.473712}
+\[E_2=\tfrac12(-0.473712)^2=0.112201,\quad\Delta_2=-0.17g+0.63\Delta_{1},\quad \wt{2}=\w_{\rm mid}+\Delta_2.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J$ & $g=eJ$ & $-0.17g$ & $0.63\Delta_{1}$ & $\Delta_2$ & $\wt{2}$\\\midrule
+$v_0$ & $1.000000$ & $-0.473712$ & $0.080531$ & $0.070300$ & $0.150831$ & $0.440418$\\
+$v_1$ & $0.905247$ & $-0.428826$ & $0.072900$ & $0.052126$ & $0.125026$ & $4.337766$\\
+$v_2$ & $0.734279$ & $-0.347836$ & $0.059132$ & $0.051896$ & $0.111029$ & $-0.674596$\\
+$w_0$ & $0.361348$ & $-0.171175$ & $0.029100$ & $0.046207$ & $0.075307$ & $0.263652$\\
+$w_1$ & $0.361348$ & $-0.171175$ & $0.029100$ & $0.016749$ & $0.045849$ & $2.114435$\\
+$u_0$ & $-0.153286$ & $0.072613$ & $-0.012344$ & $-0.012421$ & $-0.024765$ & $0.922519$\\
+$u_1$ & $-0.153286$ & $0.072613$ & $-0.012344$ & $-0.007462$ & $-0.019806$ & $0.049350$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\ans{$\wt{2}\simeq (0.440418,\,4.337766,\,-0.674596,\,0.263652,\,2.114435,\,0.922519,\,0.049350)^{\mathsf T}$}
+\smallskip\textbf{Check at the updated weights.} $y(0)=2.410861$, $y(1)=3.920671$ and $E_{\rm batch}=0.087550$.
+\newpage
+\heading{(b)}{Fletcher--Reeves conjugate gradient, epoch 2}
+Exercise 2 used a step of \(0.1\) in epoch 1. I keep its printed gradient, direction and final weights from Appendix A, pp. 7--8. Here \(\eta=0.17\) for epochs 2 and 3.
+\vlineq{g_0}{(-1.957,\,-1.446,\,-1.454,\,-1.245,\,-0.514,\,0.374,\,0.230)^{\mathsf T}}
+\vlineq{h_0=-g_0}{(1.957,\,1.446,\,1.454,\,1.245,\,0.514,\,-0.374,\,-0.230)^{\mathsf T}}
+\vlineq{\wt{1}=\wt{0}+0.1h_0}{(0.1957,\,4.1446,\,-0.8546,\,0.1245,\,2.0514,\,0.9626,\,0.0770)^{\mathsf T}}
+The two samples use the same weights within each epoch. Here \(E=\tfrac12(e_1^2+e_2^2)\) and \(g_k=\nabla E(\wt{k})\).
+\sect{Forward pass on both samples}
+\fwd{0}{2}{0.124500}{0.962600}{0.531085}{0.723642}{0.195700+4.144600(0.531085)-0.854600(0.723642)}{1.778410}{-0.221590}
+\fwd{1}{4}{2.175900}{1.039600}{0.898064}{0.738773}{0.195700+4.144600(0.898064)-0.854600(0.738773)}{3.286462}{-0.713538}
+\[E(\mathbf w^{(1)})=\tfrac12[(-0.221590)^2+(-0.713538)^2]=0.279119.\]
+\sect{Batch gradient}
+\[g_1=-0.221590J_1-0.713538J_2,\qquad J_i=\nabla_{\mathbf w}y_i.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J_1$ & $J_2$ & $e_1 J_1$ & $e_2 J_2$ & $g_1=e_1J_1+e_2J_2$\\\midrule
+$v_0$ & $1.000000$ & $1.000000$ & $-0.221590$ & $-0.713538$ & $-0.935128$\\
+$v_1$ & $0.531085$ & $0.898064$ & $-0.117683$ & $-0.640803$ & $-0.758486$\\
+$v_2$ & $0.723642$ & $0.738773$ & $-0.160352$ & $-0.527142$ & $-0.687494$\\
+$w_0$ & $1.032145$ & $0.379416$ & $-0.228713$ & $-0.270728$ & $-0.499441$\\
+$w_1$ & $0$ & $0.379416$ & $0$ & $-0.270728$ & $-0.270728$\\
+$u_0$ & $-0.170907$ & $-0.164927$ & $0.037871$ & $0.117682$ & $0.155553$\\
+$u_1$ & $0$ & $-0.164927$ & $0$ & $0.117682$ & $0.117682$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\sect{Fletcher--Reeves ratio and weight update}
+\[\gamma_1=\frac{g_1\tr g_1}{g_0\tr g_0}=\frac{2.283194600}{10.041878000}=0.227367291.\]
+\[h_1=-g_1+0.227367291h_0,\qquad \wt{2}=\wt{1}+0.17h_1.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $-g_1$ & $\gamma_1h_0$ & $h_1$ & $0.17h_1$ & $\wt{1}$ & $\wt{2}$\\\midrule
+$v_0$ & $0.935128$ & $0.444958$ & $1.380086$ & $0.234615$ & $0.195700$ & $0.430315$\\
+$v_1$ & $0.758486$ & $0.328773$ & $1.087259$ & $0.184834$ & $4.144600$ & $4.329434$\\
+$v_2$ & $0.687494$ & $0.330592$ & $1.018086$ & $0.173075$ & $-0.854600$ & $-0.681525$\\
+$w_0$ & $0.499441$ & $0.283072$ & $0.782514$ & $0.133027$ & $0.124500$ & $0.257527$\\
+$w_1$ & $0.270728$ & $0.116867$ & $0.387595$ & $0.065891$ & $2.051400$ & $2.117291$\\
+$u_0$ & $-0.155553$ & $-0.085035$ & $-0.240588$ & $-0.040900$ & $0.962600$ & $0.921700$\\
+$u_1$ & $-0.117682$ & $-0.052294$ & $-0.169976$ & $-0.028896$ & $0.077000$ & $0.048104$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\ans{$\wt{2}\simeq (0.430315,\,4.329434,\,-0.681525,\,0.257527,\,2.117291,\,0.921700,\,0.048104)^{\mathsf T}$}
+\smallskip\textbf{Check at the updated weights.} $y(0)=2.384683$, $y(1)=3.897096$ and $E_{\rm batch}=0.079285$.
+\newpage
+\heading{(b)}{Fletcher--Reeves conjugate gradient, epoch 3}
+Keep the search direction from epoch 2. Evaluate both samples at \(\wt{2}\).
+\vlineq{\wt{2}}{(0.430315,\,4.329434,\,-0.681525,\,0.257527,\,2.117291,\,0.921700,\,0.048104)^{\mathsf T}}
+\vlineq{h_1}{(1.380086,\,1.087259,\,1.018086,\,0.782514,\,0.387595,\,-0.240588,\,-0.169976)^{\mathsf T}}
+\sect{Forward pass on both samples}
+\fwd{0}{2}{0.257527}{0.921700}{0.564028}{0.715388}{0.430315+4.329434(0.564028)-0.681525(0.715388)}{2.384683}{0.384683}
+\fwd{1}{4}{2.374818}{0.969804}{0.914887}{0.725080}{0.430315+4.329434(0.914887)-0.681525(0.725080)}{3.897096}{-0.102904}
+\[E(\mathbf w^{(2)})=\tfrac12[(0.384683)^2+(-0.102904)^2]=0.079285.\]
+\sect{Batch gradient}
+\[g_2=0.384683J_1-0.102904J_2,\qquad J_i=\nabla_{\mathbf w}y_i.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J_1$ & $J_2$ & $e_1 J_1$ & $e_2 J_2$ & $g_2=e_1J_1+e_2J_2$\\\midrule
+$v_0$ & $1.000000$ & $1.000000$ & $0.384683$ & $-0.102904$ & $0.281779$\\
+$v_1$ & $0.564028$ & $0.914887$ & $0.216972$ & $-0.094145$ & $0.122827$\\
+$v_2$ & $0.715388$ & $0.725080$ & $0.275198$ & $-0.074614$ & $0.200584$\\
+$w_0$ & $1.064609$ & $0.337128$ & $0.409537$ & $-0.034692$ & $0.374845$\\
+$w_1$ & $0$ & $0.337128$ & $0$ & $-0.034692$ & $-0.034692$\\
+$u_0$ & $-0.138764$ & $-0.135854$ & $-0.053380$ & $0.013980$ & $-0.039400$\\
+$u_1$ & $0$ & $-0.135854$ & $0$ & $0.013980$ & $0.013980$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\smallskip For example, the first component is \(g_{2,v_0}=0.384683-0.102904=0.281779\).
+\sect{Fletcher--Reeves ratio and weight update}
+\[\gamma_2=\frac{g_2\tr g_2}{g_1\tr g_1}=\frac{0.278179810}{2.283194600}=0.121837977.\]
+\[h_2=-g_2+0.121837977h_1,\qquad \wt{3}=\wt{2}+0.17h_2.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $-g_2$ & $\gamma_2h_1$ & $h_2$ & $0.17h_2$ & $\wt{2}$ & $\wt{3}$\\\midrule
+$v_0$ & $-0.281779$ & $0.168147$ & $-0.113632$ & $-0.019317$ & $0.430315$ & $0.410997$\\
+$v_1$ & $-0.122827$ & $0.132469$ & $0.009643$ & $0.001639$ & $4.329434$ & $4.331073$\\
+$v_2$ & $-0.200584$ & $0.124042$ & $-0.076542$ & $-0.013012$ & $-0.681525$ & $-0.694538$\\
+$w_0$ & $-0.374845$ & $0.095340$ & $-0.279505$ & $-0.047516$ & $0.257527$ & $0.210011$\\
+$w_1$ & $0.034692$ & $0.047224$ & $0.081916$ & $0.013926$ & $2.117291$ & $2.131217$\\
+$u_0$ & $0.039400$ & $-0.029313$ & $0.010087$ & $0.001715$ & $0.921700$ & $0.923415$\\
+$u_1$ & $-0.013980$ & $-0.020710$ & $-0.034690$ & $-0.005897$ & $0.048104$ & $0.042207$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\ans{$\wt{3}\simeq (0.410997,\,4.331073,\,-0.694538,\,0.210011,\,2.131217,\,0.923415,\,0.042207)^{\mathsf T}$}
+\smallskip\textbf{Check at the updated weights.} $y(0)=2.305989$, $y(1)=3.858936$ and $E_{\rm batch}=0.056764$.
+\[E(\wt{3})=\tfrac12[(0.305989)^2+(-0.141064)^2]=0.056764.\]
+\newpage
+\heading{(c)}{Quasi-Newton training, epoch 1}
+I use the DFP inverse-Hessian update from \emph{ANN Training}, slide 37, with \(B_0=I_7\). This run begins at the original weights. I evaluate the initial gradient from the unrounded sigmoid values and use \(\eta=0.17\) for both steps.
+\vlineq{\wt{0}}{(0,\,4.0,\,-1.0,\,0,\,2.0,\,1.0,\,0.1)^{\mathsf T}}
+\sect{Forward pass on both samples}
+\fwd{0}{2}{0}{1.000000}{0.500000}{0.731059}{0+4.000000(0.500000)-1.000000(0.731059)}{1.268941}{-0.731059}
+\fwd{1}{4}{2.000000}{1.100000}{0.880797}{0.750260}{0+4.000000(0.880797)-1.000000(0.750260)}{2.772928}{-1.227072}
+\[E(\mathbf w^{(0)})=\tfrac12[(-0.731059)^2+(-1.227072)^2]=1.020076.\]
+\sect{Batch gradient}
+\[g_0=-0.731059J_1-1.227072J_2,\qquad J_i=\nabla_{\mathbf w}y_i.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J_1$ & $J_2$ & $e_1 J_1$ & $e_2 J_2$ & $g_0=e_1J_1+e_2J_2$\\\midrule
+$v_0$ & $1.000000$ & $1.000000$ & $-0.731059$ & $-1.227072$ & $-1.958130$\\
+$v_1$ & $0.500000$ & $0.880797$ & $-0.365529$ & $-1.080801$ & $-1.446331$\\
+$v_2$ & $0.731059$ & $0.750260$ & $-0.534447$ & $-0.920623$ & $-1.455070$\\
+$w_0$ & $1.000000$ & $0.419974$ & $-0.731059$ & $-0.515339$ & $-1.246397$\\
+$w_1$ & $0$ & $0.419974$ & $0$ & $-0.515339$ & $-0.515339$\\
+$u_0$ & $-0.196612$ & $-0.187370$ & $0.143735$ & $0.229916$ & $0.373651$\\
+$u_1$ & $0$ & $-0.187370$ & $0$ & $0.229916$ & $0.229916$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\sect{First search direction and updated weights}
+\[h_0=-B_0g_0=-g_0,\qquad s_0=0.17h_0,\qquad \wt{1}=\wt{0}+s_0.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $\wt{0}$ & $g_0$ & $h_0=-g_0$ & $s_0=0.17h_0$ & $\wt{1}$\\\midrule
+$v_0$ & $0$ & $-1.958130$ & $1.958130$ & $0.332882$ & $0.332882$\\
+$v_1$ & $4.000000$ & $-1.446331$ & $1.446331$ & $0.245876$ & $4.245876$\\
+$v_2$ & $-1.000000$ & $-1.455070$ & $1.455070$ & $0.247362$ & $-0.752638$\\
+$w_0$ & $0$ & $-1.246397$ & $1.246397$ & $0.211888$ & $0.211888$\\
+$w_1$ & $2.000000$ & $-0.515339$ & $0.515339$ & $0.087608$ & $2.087608$\\
+$u_0$ & $1.000000$ & $0.373651$ & $-0.373651$ & $-0.063521$ & $0.936479$\\
+$u_1$ & $0.100000$ & $0.229916$ & $-0.229916$ & $-0.039086$ & $0.060914$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\ans{$\wt{1}\simeq (0.332882,\,4.245876,\,-0.752638,\,0.211888,\,2.087608,\,0.936479,\,0.060914)^{\mathsf T}$}
+\smallskip\textbf{Check at the updated weights.} $y(0)=2.139208$, $y(1)=3.641847$ and $E_{\rm batch}=0.073826$.
+\sect{DFP update used for the next direction}
+\[q_k=g_{k+1}-g_k,\qquad p_k=B_k q_k,\qquad B_{k+1}=B_k+\frac{s_k s_k\tr}{s_k\tr q_k}-\frac{p_k p_k\tr}{q_k\tr p_k}.\]
+For the first DFP update, \(p_0=q_0\) because \(B_0=I_7\). Using the gradient difference on the next page gives, for example,
+\[(B_1)_{11}=1+\frac{(0.33288216)^2}{1.524487296}-\frac{(1.73918611)^2}{8.036166146}\simeq 0.696293.\]
+\newpage
+\heading{(c)}{Quasi-Newton training, epoch 2}
+\setlength{\parskip}{0.45pt}
+\vlineq{\wt{1}}{(0.332882,\,4.245876,\,-0.752638,\,0.211888,\,2.087608,\,0.936479,\,0.060914)^{\mathsf T}}
+\sect{Forward pass on both samples}
+\fwd{0}{2}{0.211888}{0.936479}{0.552775}{0.718388}{0.332882+4.245876(0.552775)-0.752638(0.718388)}{2.139208}{0.139208}
+\fwd{1}{4}{2.299495}{0.997394}{0.908835}{0.730546}{0.332882+4.245876(0.908835)-0.752638(0.730546)}{3.641847}{-0.358153}
+\[E(\mathbf w^{(1)})=\tfrac12[(0.139208)^2+(-0.358153)^2]=0.073826.\]
+\sect{Batch gradient}
+\[g_1=0.139208J_1-0.358153J_2,\qquad J_i=\nabla_{\mathbf w}y_i.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J_1$ & $J_2$ & $e_1 J_1$ & $e_2 J_2$ & $g_1=e_1J_1+e_2J_2$\\\midrule
+$v_0$ & $1.000000$ & $1.000000$ & $0.139208$ & $-0.358153$ & $-0.218944$\\
+$v_1$ & $0.552775$ & $0.908835$ & $0.076951$ & $-0.325502$ & $-0.248551$\\
+$v_2$ & $0.718388$ & $0.730546$ & $0.100006$ & $-0.261647$ & $-0.161641$\\
+$w_0$ & $1.049644$ & $0.351787$ & $0.146119$ & $-0.125993$ & $0.020126$\\
+$w_1$ & $0$ & $0.351787$ & $0$ & $-0.125993$ & $-0.125993$\\
+$u_0$ & $-0.152264$ & $-0.148156$ & $-0.021196$ & $0.053062$ & $0.031866$\\
+$u_1$ & $0$ & $-0.148156$ & $0$ & $0.053062$ & $0.053062$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\sect{Update the inverse Hessian}
+\vlineq{q_0=g_1-g_0}{(1.739186,\,1.197780,\,1.293428,\,1.266523,\,0.389345,\,-0.341785,\,-0.176854)^{\mathsf T}}
+\[p_0=I_7q_0=q_0,\qquad s_0\tr q_0=1.524487296,\qquad q_0\tr p_0=8.036166146.\]
+\[B_1=I_7+\frac{s_0 s_0\tr}{1.524487296}-\frac{q_0 q_0\tr}{8.036166146}.\]
+{\small\setlength{\arraycolsep}{4.0pt}\renewcommand{\arraystretch}{1.12}\[B_1\simeq\begin{bmatrix}
+0.696293 & -0.205535 & -0.225910 & -0.227834 & -0.065132 & 0.060099 & 0.029740\\
+-0.205535 & 0.861129 & -0.152888 & -0.154599 & -0.043902 & 0.040698 & 0.020056\\
+-0.225910 & -0.152888 & 0.831958 & -0.169467 & -0.048450 & 0.044704 & 0.022123\\
+-0.227834 & -0.154599 & -0.169467 & 0.829842 & -0.049185 & 0.045038 & 0.022440\\
+-0.065132 & -0.043902 & -0.048450 & -0.049185 & 0.986171 & 0.012909 & 0.006322\\
+0.060099 & 0.040698 & 0.044704 & 0.045038 & 0.012909 & 0.988110 & -0.005893\\
+0.029740 & 0.020056 & 0.022123 & 0.022440 & 0.006322 & -0.005893 & 0.997110\\
+\end{bmatrix}\]}
+\sect{Second search direction and updated weights}
+\[h_1=-B_1g_1,\qquad s_1=0.17h_1,\qquad \wt{2}=\wt{1}+s_1.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $g_1$ & $h_1=-B_1g_1$ & $s_1=0.17h_1$ & $\wt{1}$ & $\wt{2}$\\\midrule
+$v_0$ & $-0.2189443$ & $0.0577329$ & $0.0098146$ & $0.3328822$ & $0.3426968$\\
+$v_1$ & $-0.2485509$ & $0.1395397$ & $0.0237217$ & $4.2458762$ & $4.2695979$\\
+$v_2$ & $-0.1616413$ & $0.0417243$ & $0.0070931$ & $-0.7526382$ & $-0.7455450$\\
+$w_0$ & $0.0201258$ & $-0.1412258$ & $-0.0240084$ & $0.2118875$ & $0.1878791$\\
+$w_1$ & $-0.1259934$ & $0.0914904$ & $0.0155534$ & $2.0876076$ & $2.1031609$\\
+$u_0$ & $0.0318660$ & $0.0000453$ & $0.0000077$ & $0.9364793$ & $0.9364870$\\
+$u_1$ & $0.0530624$ & $-0.0373040$ & $-0.0063417$ & $0.0609142$ & $0.0545725$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\ans{$\wt{2}\simeq (0.342697,\,4.269598,\,-0.745545,\,0.187879,\,2.103161,\,0.936487,\,0.054573)^{\mathsf T}$}
+\newpage
+\heading{(c)}{Final error and DFP matrix}
+\setlength{\parskip}{2pt}
+This evaluates the final weights from epoch 2 and completes the DFP matrix update. There is no third weight update.
+\vlineq{\wt{2}}{(0.342697,\,4.269598,\,-0.745545,\,0.187879,\,2.103161,\,0.936487,\,0.054573)^{\mathsf T}}
+\sect{Forward pass on both samples}
+\fwd{0}{2}{0.187879}{0.936487}{0.546832}{0.718390}{0.342697+4.269598(0.546832)-0.745545(0.718390)}{2.141858}{0.141858}
+\fwd{1}{4}{2.291040}{0.991060}{0.908132}{0.729297}{0.342697+4.269598(0.908132)-0.745545(0.729297)}{3.676333}{-0.323667}
+\[E(\mathbf w^{(2)})=\tfrac12[(0.141858)^2+(-0.323667)^2]=0.062442.\]
+\sect{Batch gradient}
+\[g_2=0.141858J_1-0.323667J_2,\qquad J_i=\nabla_{\mathbf w}y_i.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $J_1$ & $J_2$ & $e_1 J_1$ & $e_2 J_2$ & $g_2=e_1J_1+e_2J_2$\\\midrule
+$v_0$ & $1.000000$ & $1.000000$ & $0.141858$ & $-0.323667$ & $-0.181809$\\
+$v_1$ & $0.546832$ & $0.908132$ & $0.077573$ & $-0.293933$ & $-0.216360$\\
+$v_2$ & $0.718390$ & $0.729297$ & $0.101909$ & $-0.236050$ & $-0.134140$\\
+$w_0$ & $1.058035$ & $0.356204$ & $0.150091$ & $-0.115292$ & $0.034799$\\
+$w_1$ & $0$ & $0.356204$ & $0$ & $-0.115292$ & $-0.115292$\\
+$u_0$ & $-0.150828$ & $-0.147188$ & $-0.021396$ & $0.047640$ & $0.026244$\\
+$u_1$ & $0$ & $-0.147188$ & $0$ & $0.047640$ & $0.047640$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\sect{Inverse Hessian after the second step}
+\[q_1=g_2-g_1,\qquad p_1=B_1q_1.\]
+\par\smallskip{\small\renewcommand{\arraystretch}{1.13}\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr>{\color{blue}}r@{}}\toprule
+\textsf{Weight} & $s_1$ & $g_1$ & $g_2$ & $q_1$ & $p_1$\\\midrule
+$v_0$ & $0.00981460$ & $-0.21894427$ & $-0.18180920$ & $0.03713506$ & $0.00848850$\\
+$v_1$ & $0.02372174$ & $-0.24855090$ & $-0.21636022$ & $0.03219068$ & $0.01280729$\\
+$v_2$ & $0.00709314$ & $-0.16164129$ & $-0.13414027$ & $0.02750102$ & $0.00619244$\\
+$w_0$ & $-0.02400839$ & $0.02012583$ & $0.03479932$ & $0.01467349$ & $-0.00682239$\\
+$w_1$ & $0.01555337$ & $-0.12599340$ & $-0.11529174$ & $0.01070166$ & $0.00456073$\\
+$u_0$ & $0.00000771$ & $0.03186600$ & $0.02624360$ & $-0.00562240$ & $0.00004668$\\
+$u_1$ & $-0.00634169$ & $0.05306239$ & $0.04763984$ & $-0.00542256$ & $-0.00261841$\\
+\bottomrule\end{tabular*}}\par\smallskip
+\[s_1\tr q_1=0.00117165809,\qquad q_1\tr p_1=0.00086043002.\]
+\[B_2=B_1+\frac{s_1 s_1\tr}{0.00117165809}-\frac{p_1 p_1\tr}{0.00086043002}.\]
+{\small\setlength{\arraycolsep}{4.0pt}\renewcommand{\arraystretch}{1.12}\[B_2\simeq\begin{bmatrix}
+0.694764 & -0.133175 & -0.227585 & -0.361638 & 0.020160 & 0.059703 & 0.002449\\
+-0.133175 & 1.150773 & -0.101451 & -0.539131 & 0.203111 & 0.040159 & -0.069365\\
+-0.227585 & -0.101451 & 0.830333 & -0.265712 & 0.012885 & 0.044415 & 0.002575\\
+-0.361638 & -0.539131 & -0.265712 & 1.267702 & -0.331726 & 0.045250 & 0.131626\\
+0.020160 & 0.203111 & 0.012885 & -0.331726 & 1.168463 & 0.012764 & -0.063983\\
+0.059703 & 0.040159 & 0.044415 & 0.045250 & 0.012764 & 0.988108 & -0.005793\\
+0.002449 & -0.069365 & 0.002575 & 0.131626 & -0.063983 & -0.005793 & 1.023467\\
+\end{bmatrix}\]}
+\ans{$\displaystyle E(\wt{0})=1.020076\quad\longrightarrow\quad E(\wt{1})=0.073826\quad\longrightarrow\quad E(\wt{2})=0.062442$}
+\end{document}

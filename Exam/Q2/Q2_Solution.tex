@@ -1,0 +1,314 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.65in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}\renewcommand{\arraystretch}{0.88}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+
+\newcommand{\w}{\mathbf{w}}
+\newcommand{\h}{\mathbf{h}}
+\newcommand{\g}{\mathbf{g}}
+\newcommand{\B}{\mathbf{B}}
+\newcommand{\I}{\mathbf{I}}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries ELEC 5404 Final Exam --- Question 2 Solution\par}
+  \vspace{3pt}
+  {\normalsize Jesse Levine \quad (Carleton ID: 101185127)\par}
+\end{center}
+\hrule
+\vspace{8pt}
+
+\subsection*{Parameters from Carleton ID}
+The last 3 digits of the Carleton ID number are $xxx = 127$. Therefore:
+\[
+  \mathrm{MOD}(127, 19) = 127 - 6 \times 19 = 127 - 114 = 13.
+\]
+The training hyperparameters for Question 2 are:
+\[
+  \lambda = 0.04 + \frac{13}{100} = \mathbf{0.17}, \qquad
+  \alpha = 0.5 + \frac{13}{100} = \mathbf{0.63}, \qquad
+  \eta = 0.04 + \frac{13}{100} = \mathbf{0.17}.
+\]
+
+\textbf{Network Equations (from Appendix A, Steps 1--2):} Weight vector $\w = [v_0,\; v_1,\; v_2,\; w_0,\; w_1,\; u_0,\; u_1]^T$; training data: Sample 1 $(x_1,\hat{y}_1)=(0,2)$ and Sample 2 $(x_2,\hat{y}_2)=(1,4)$.
+\[
+  z_1 = \frac{1}{1+e^{-(w_0+w_1 x)}}, \qquad
+  z_2 = \frac{1}{1+e^{-(u_0+u_1 x)}}, \qquad
+  y = v_0 + v_1 z_1 + v_2 z_2,
+\]
+\[
+  \pd{y}{\w} =
+  \begin{bmatrix}
+    1 & z_1 & z_2 & v_1 z_1(1-z_1) & v_1 z_1(1-z_1)x & v_2 z_2(1-z_2) & v_2 z_2(1-z_2)x
+  \end{bmatrix}^T.
+\]
+\emph{(All intermediate calculations are performed in full floating-point precision and displayed to 4 decimal places.)}
+
+% =========================================================================
+\section*{Part (a): Backpropagation with Momentum (Epoch 2)}
+% =========================================================================
+
+From Appendix A (Exercise 1, sample-by-sample backpropagation with $\lambda = 0.1$, $\alpha = 0$), the weight vectors after Sample 1 and Sample 2 of Epoch 1 are:
+\[
+  \w^{(1,1)} = \begin{bmatrix} 0.073 \\ 4.037 \\ -0.947 \\ 0.073 \\ 2.000 \\ 0.986 \\ 0.100 \end{bmatrix}, \qquad
+  \w^{(1,2)} = \begin{bmatrix} 0.178 \\ 4.130 \\ -0.868 \\ 0.115 \\ 2.042 \\ 0.967 \\ 0.081 \end{bmatrix}.
+\]
+Since Exercise 1 uses sample-by-sample training, the immediately preceding weight update entering Epoch 2 Sample 1 is the Sample 2 update from Epoch 1:
+\[
+  \Delta\w^{(1,2)} = \w^{(1,2)} - \w^{(1,1)} = \begin{bmatrix} 0.105 \\ 0.093 \\ 0.079 \\ 0.042 \\ 0.042 \\ -0.019 \\ -0.019 \end{bmatrix}.
+\]
+For Epoch 2, the sample-by-sample update rule with learning rate $\lambda = 0.17$ and momentum factor $\alpha = 0.63$ is:
+\[
+  \Delta\w_{\text{new}} = -\lambda\,\pd{E}{\w} + \alpha\,\Delta\w_{\text{prev}}, \qquad
+  \w_{\text{new}} = \w + \Delta\w_{\text{new}}.
+\]
+
+\subsubsection*{Epoch 2 --- Sample 1: $(x = 0,\; \hat{y} = 2)$}
+Using $\w = \w^{(1,2)} = [0.178,\; 4.130,\; -0.868,\; 0.115,\; 2.042,\; 0.967,\; 0.081]^T$:
+\begin{align*}
+  z_1 &= \frac{1}{1 + e^{-(0.115 + 2.042 \times 0)}} = \frac{1}{1 + e^{-0.115}} = 0.5287, \\
+  z_2 &= \frac{1}{1 + e^{-(0.967 + 0.081 \times 0)}} = \frac{1}{1 + e^{-0.967}} = 0.7245, \\
+  y   &= 0.178 + 4.130(0.5287) - 0.868(0.7245) = 1.7327, \\
+  E   &= \frac{1}{2}(y - 2)^2 = \frac{1}{2}(-0.2673)^2 = 0.0357.
+\end{align*}
+Gradient with respect to $\w$:
+\[
+  \pd{E}{\w} = (y - 2)\pd{y}{\w}
+  = (-0.2673) \begin{bmatrix} 1.0000 \\ 0.5287 \\ 0.7245 \\ 1.0291 \\ 0.0000 \\ -0.1732 \\ 0.0000 \end{bmatrix}
+  = \begin{bmatrix} -0.2673 \\ -0.1413 \\ -0.1936 \\ -0.2751 \\ 0.0000 \\ 0.0463 \\ 0.0000 \end{bmatrix}.
+\]
+Weight update (Sample 1 of Epoch 2):
+\begin{align*}
+  \Delta\w^{(2,1)} &= -0.17\,\begin{bmatrix} -0.2673 \\ -0.1413 \\ -0.1936 \\ -0.2751 \\ 0.0000 \\ 0.0463 \\ 0.0000 \end{bmatrix} + 0.63\,\begin{bmatrix} 0.105 \\ 0.093 \\ 0.079 \\ 0.042 \\ 0.042 \\ -0.019 \\ -0.019 \end{bmatrix}
+  = \begin{bmatrix} 0.1116 \\ 0.0826 \\ 0.0827 \\ 0.0732 \\ 0.0265 \\ -0.0198 \\ -0.0120 \end{bmatrix}, \\
+  \w^{(2,1)} &= \w^{(1,2)} + \Delta\w^{(2,1)}
+  = \begin{bmatrix} 0.178 \\ 4.130 \\ -0.868 \\ 0.115 \\ 2.042 \\ 0.967 \\ 0.081 \end{bmatrix} + \begin{bmatrix} 0.1116 \\ 0.0826 \\ 0.0827 \\ 0.0732 \\ 0.0265 \\ -0.0198 \\ -0.0120 \end{bmatrix}
+  = \begin{bmatrix} 0.2896 \\ 4.2126 \\ -0.7853 \\ 0.1882 \\ 2.0685 \\ 0.9472 \\ 0.0690 \end{bmatrix}.
+\end{align*}
+
+\subsubsection*{Epoch 2 --- Sample 2: $(x = 1,\; \hat{y} = 4)$}
+Using the updated weights $\w = \w^{(2,1)}$:
+\begin{align*}
+  a_1 = w_0 + w_1(1) &= 0.1882 + 2.0685 = 2.2567, \qquad
+  z_1 = \frac{1}{1 + e^{-2.2567}} = 0.9052, \\
+  a_2 = u_0 + u_1(1) &= 0.9472 + 0.0690 = 1.0162, \qquad
+  z_2 = \frac{1}{1 + e^{-1.0162}} = 0.7342, \\
+  y &= 0.2896 + 4.2126(0.9052) -0.7853(0.7342) = 3.5264, \\
+  E &= \frac{1}{2}(y - 4)^2 = \frac{1}{2}(-0.4736)^2 = 0.1122.
+\end{align*}
+Gradient with respect to $\w$:
+\[
+  \pd{E}{\w} = (y - 4)\pd{y}{\w}
+  = (-0.4736) \begin{bmatrix} 1.0000 \\ 0.9052 \\ 0.7342 \\ 0.3614 \\ 0.3614 \\ -0.1532 \\ -0.1532 \end{bmatrix}
+  = \begin{bmatrix} -0.4736 \\ -0.4288 \\ -0.3478 \\ -0.1712 \\ -0.1712 \\ 0.0726 \\ 0.0726 \end{bmatrix}.
+\]
+Weight update (Sample 2 of Epoch 2, finishing Epoch 2):
+\begin{align*}
+  \Delta\w^{(2,2)} &= -0.17\,\begin{bmatrix} -0.4736 \\ -0.4288 \\ -0.3478 \\ -0.1712 \\ -0.1712 \\ 0.0726 \\ 0.0726 \end{bmatrix} + 0.63\,\begin{bmatrix} 0.1116 \\ 0.0826 \\ 0.0827 \\ 0.0732 \\ 0.0265 \\ -0.0198 \\ -0.0120 \end{bmatrix}
+  = \begin{bmatrix} 0.1508 \\ 0.1249 \\ 0.1112 \\ 0.0752 \\ 0.0458 \\ -0.0248 \\ -0.0199 \end{bmatrix}, \\
+  \w_{\text{end of Epoch 2}} &= \w^{(2,1)} + \Delta\w^{(2,2)}
+  = \begin{bmatrix} 0.2896 \\ 4.2126 \\ -0.7853 \\ 0.1882 \\ 2.0685 \\ 0.9472 \\ 0.0690 \end{bmatrix} + \begin{bmatrix} 0.1508 \\ 0.1249 \\ 0.1112 \\ 0.0752 \\ 0.0458 \\ -0.0248 \\ -0.0199 \end{bmatrix}
+  = \boxed{\begin{bmatrix} 0.4404 \\ 4.3375 \\ -0.6741 \\ 0.2634 \\ 2.1142 \\ 0.9223 \\ 0.0491 \end{bmatrix}}.
+\end{align*}
+\emph{(Verification at $\w_{\text{end of Epoch 2}}$: $y(0) = 2.4109$ vs.\ $2$, $y(1) = 3.9207$ vs.\ $4$, total batch error $E = 0.0876$.)}
+
+% =========================================================================
+\newpage
+\section*{Part (b): Conjugate Gradient --- Fletcher--Reeves (Epochs 2 \& 3)}
+% =========================================================================
+
+From Appendix A (Exercise 2, batch mode with $E = \frac{1}{2}\sum_{i=1}^{2}(y(x_i,\w)-\hat{y}_i)^2$ and $\eta = 0.1$ in Epoch 1), the Epoch 1 solution is:
+\[
+  \nabla E^{(1)} = \begin{bmatrix} -1.957 \\ -1.446 \\ -1.454 \\ -1.245 \\ -0.514 \\ 0.374 \\ 0.230 \end{bmatrix}, \qquad
+  \h^{(1)} = -\nabla E^{(1)} = \begin{bmatrix} 1.957 \\ 1.446 \\ 1.454 \\ 1.245 \\ 0.514 \\ -0.374 \\ -0.230 \end{bmatrix}, \qquad
+  \w^{(1)} = \begin{bmatrix} 0.1957 \\ 4.1446 \\ -0.8546 \\ 0.1245 \\ 2.0514 \\ 0.9626 \\ 0.0770 \end{bmatrix}.
+\]
+Computing $\|\nabla E^{(1)}\|^2$:
+\[
+  \|\nabla E^{(1)}\|^2 = (-1.957)^2 + (-1.446)^2 + (-1.454)^2 + (-1.245)^2 + (-0.514)^2 + (0.374)^2 + (0.230)^2 = 10.0419.
+\]
+For Epochs 2 and 3, we use Fletcher--Reeves with $\eta = 0.17$:
+\[
+  \gamma_k = \frac{\|\nabla E^{(k)}\|^2}{\|\nabla E^{(k-1)}\|^2}, \qquad
+  \h^{(k)} = -\nabla E^{(k)} + \gamma_k\,\h^{(k-1)}, \qquad
+  \w^{(k)} = \w^{(k-1)} + \eta\,\h^{(k)}.
+\]
+
+\subsection*{Epoch 2 (evaluated at $\w^{(1)}$)}
+\textbf{Sample 1 ($x=0,\; \hat{y}=2$):}
+\begin{align*}
+  z_1 &= \frac{1}{1+e^{-0.1245}} = 0.5311, \qquad
+  z_2 = \frac{1}{1+e^{-0.9626}} = 0.7236, \\
+  y_1 &= 0.1957 + 4.1446(0.5311) - 0.8546(0.7236) = 1.7784, \qquad
+  y_1 - \hat{y}_1 = -0.2216.
+\end{align*}
+\textbf{Sample 2 ($x=1,\; \hat{y}=4$):}
+\begin{align*}
+  w_0 + w_1 &= 0.1245 + 2.0514 = 2.1759 \implies z_1 = \frac{1}{1+e^{-2.1759}} = 0.8981, \\
+  u_0 + u_1 &= 0.9626 + 0.0770 = 1.0396 \implies z_2 = \frac{1}{1+e^{-1.0396}} = 0.7388, \\
+  y_2 &= 0.1957 + 4.1446(0.8981) - 0.8546(0.7388) = 3.2865, \qquad
+  y_2 - \hat{y}_2 = -0.7135.
+\end{align*}
+Total error at $\w^{(1)}$: $E(\w^{(1)}) = \frac{1}{2}(-0.2216)^2 + \frac{1}{2}(-0.7135)^2 = 0.2791$.
+
+\textbf{Batch gradient $\nabla E^{(2)}$:}
+\[
+  \nabla E^{(2)} = (-0.2216)\begin{bmatrix} 1.0000 \\ 0.5311 \\ 0.7236 \\ 1.0321 \\ 0.0000 \\ -0.1709 \\ 0.0000 \end{bmatrix}
+  + (-0.7135)\begin{bmatrix} 1.0000 \\ 0.8981 \\ 0.7388 \\ 0.3794 \\ 0.3794 \\ -0.1649 \\ -0.1649 \end{bmatrix}
+  = \begin{bmatrix} -0.9351 \\ -0.7585 \\ -0.6875 \\ -0.4994 \\ -0.2707 \\ 0.1556 \\ 0.1177 \end{bmatrix}.
+\]
+\textbf{Fletcher--Reeves parameter $\gamma_2$, direction $\h^{(2)}$, and updated weights $\w^{(2)}$:}
+\[
+  \|\nabla E^{(2)}\|^2 = 2.2832, \qquad
+  \gamma_2 = \frac{\|\nabla E^{(2)}\|^2}{\|\nabla E^{(1)}\|^2} = \frac{2.2832}{10.0419} = 0.2274.
+\]
+\[
+  \h^{(2)} = -\nabla E^{(2)} + \gamma_2\,\h^{(1)}
+  = \begin{bmatrix} 0.9351 \\ 0.7585 \\ 0.6875 \\ 0.4994 \\ 0.2707 \\ -0.1556 \\ -0.1177 \end{bmatrix} + 0.2274\,\begin{bmatrix} 1.957 \\ 1.446 \\ 1.454 \\ 1.245 \\ 0.514 \\ -0.374 \\ -0.230 \end{bmatrix}
+  = \begin{bmatrix} 1.3801 \\ 1.0873 \\ 1.0181 \\ 0.7825 \\ 0.3876 \\ -0.2406 \\ -0.1700 \end{bmatrix}.
+\]
+\[
+  \w^{(2)} = \w^{(1)} + 0.17\,\h^{(2)}
+  = \begin{bmatrix} 0.1957 \\ 4.1446 \\ -0.8546 \\ 0.1245 \\ 2.0514 \\ 0.9626 \\ 0.0770 \end{bmatrix} + 0.17\,\begin{bmatrix} 1.3801 \\ 1.0873 \\ 1.0181 \\ 0.7825 \\ 0.3876 \\ -0.2406 \\ -0.1700 \end{bmatrix}
+  = \boxed{\begin{bmatrix} 0.4303 \\ 4.3294 \\ -0.6815 \\ 0.2575 \\ 2.1173 \\ 0.9217 \\ 0.0481 \end{bmatrix}}.
+\]
+
+\subsection*{Epoch 3 (evaluated at $\w^{(2)}$)}
+\textbf{Sample 1 ($x=0,\; \hat{y}=2$):}
+\begin{align*}
+  z_1 &= \frac{1}{1+e^{-0.2575}} = 0.5640, \qquad
+  z_2 = \frac{1}{1+e^{-0.9217}} = 0.7154, \\
+  y_1 &= 0.4303 + 4.3294(0.5640) -0.6815(0.7154) = 2.3847, \qquad
+  y_1 - \hat{y}_1 = 0.3847.
+\end{align*}
+\textbf{Sample 2 ($x=1,\; \hat{y}=4$):}
+\begin{align*}
+  w_0 + w_1 &= 2.3748 \implies z_1 = 0.9149, \qquad
+  u_0 + u_1 = 0.9698 \implies z_2 = 0.7251, \\
+  y_2 &= 0.4303 + 4.3294(0.9149) -0.6815(0.7251) = 3.8971, \qquad
+  y_2 - \hat{y}_2 = -0.1029.
+\end{align*}
+Total error at $\w^{(2)}$: $E(\w^{(2)}) = \frac{1}{2}(0.3847)^2 + \frac{1}{2}(-0.1029)^2 = 0.0793$.
+
+\textbf{Batch gradient $\nabla E^{(3)}$:}
+\[
+  \nabla E^{(3)} = (0.3847)\begin{bmatrix} 1.0000 \\ 0.5640 \\ 0.7154 \\ 1.0646 \\ 0.0000 \\ -0.1388 \\ 0.0000 \end{bmatrix}
+  + (-0.1029)\begin{bmatrix} 1.0000 \\ 0.9149 \\ 0.7251 \\ 0.3371 \\ 0.3371 \\ -0.1359 \\ -0.1359 \end{bmatrix}
+  = \begin{bmatrix} 0.2818 \\ 0.1228 \\ 0.2006 \\ 0.3748 \\ -0.0347 \\ -0.0394 \\ 0.0140 \end{bmatrix}.
+\]
+\textbf{Fletcher--Reeves parameter $\gamma_3$, direction $\h^{(3)}$, and updated weights $\w^{(3)}$:}
+\[
+  \|\nabla E^{(3)}\|^2 = 0.2782, \qquad
+  \gamma_3 = \frac{\|\nabla E^{(3)}\|^2}{\|\nabla E^{(2)}\|^2} = \frac{0.2782}{2.2832} = 0.1218.
+\]
+\[
+  \h^{(3)} = -\nabla E^{(3)} + \gamma_3\,\h^{(2)}
+  = \begin{bmatrix} -0.2818 \\ -0.1228 \\ -0.2006 \\ -0.3748 \\ 0.0347 \\ 0.0394 \\ -0.0140 \end{bmatrix} + 0.1218\,\begin{bmatrix} 1.3801 \\ 1.0873 \\ 1.0181 \\ 0.7825 \\ 0.3876 \\ -0.2406 \\ -0.1700 \end{bmatrix}
+  = \begin{bmatrix} -0.1136 \\ 0.0096 \\ -0.0765 \\ -0.2795 \\ 0.0819 \\ 0.0101 \\ -0.0347 \end{bmatrix}.
+\]
+\[
+  \w^{(3)} = \w^{(2)} + 0.17\,\h^{(3)}
+  = \begin{bmatrix} 0.4303 \\ 4.3294 \\ -0.6815 \\ 0.2575 \\ 2.1173 \\ 0.9217 \\ 0.0481 \end{bmatrix} + 0.17\,\begin{bmatrix} -0.1136 \\ 0.0096 \\ -0.0765 \\ -0.2795 \\ 0.0819 \\ 0.0101 \\ -0.0347 \end{bmatrix}
+  = \boxed{\begin{bmatrix} 0.4110 \\ 4.3311 \\ -0.6945 \\ 0.2100 \\ 2.1312 \\ 0.9234 \\ 0.0422 \end{bmatrix}}.
+\]
+\emph{(Verification at $\w^{(3)}$: $y(0) = 2.3060$, $y(1) = 3.8589$, batch error drops monotonically $1.0201 \to 0.2791 \to 0.0793 \to 0.0568$.)}
+
+% =========================================================================
+\newpage
+\section*{Part (c): Quasi-Newton Algorithm --- DFP Formula (Epochs 1 \& 2)}
+% =========================================================================
+
+Using the course Quasi-Newton (DFP) formulation (Lecture Slides: \emph{ANN Training}, Slide 37), with initial weights $\w^{(0)} = [0,\; 4,\; -1,\; 0,\; 2,\; 1,\; 0.1]^T$, initial inverse Hessian approximation $\B_0 = \I_7$, and step size $\eta = 0.17$ for \textbf{both} epochs:
+\[
+  \h = -\B\nabla E, \qquad \Delta\w = \eta\h, \qquad
+  \B_1 = \B_0 + \frac{\Delta\w\,\Delta\w^T}{\Delta\w^T\Delta\g} - \frac{\B_0\Delta\g\,\Delta\g^T\B_0}{\Delta\g^T\B_0\Delta\g}.
+\]
+
+\subsection*{Epoch 1 (evaluated at $\w^{(0)}$, $\B_0 = \I_7$, $\eta = 0.17$)}
+\textbf{Sample 1 ($x=0,\; \hat{y}=2$):}
+$z_1 = 0.5000$, $z_2 = 0.7311$, $y_1 = 1.2689$, $y_1 - \hat{y}_1 = -0.7311$.
+
+\textbf{Sample 2 ($x=1,\; \hat{y}=4$):}
+$z_1 = 0.8808$, $z_2 = 0.7503$, $y_2 = 2.7729$, $y_2 - \hat{y}_2 = -1.2271$.
+
+Total initial error: $E(\w^{(0)}) = 1.0201$.
+
+\textbf{Batch gradient $\nabla E^{(0)}$:}
+\[
+  \nabla E^{(0)} = (-0.7311)\begin{bmatrix} 1.0000 \\ 0.5000 \\ 0.7311 \\ 1.0000 \\ 0.0000 \\ -0.1966 \\ 0.0000 \end{bmatrix}
+  + (-1.2271)\begin{bmatrix} 1.0000 \\ 0.8808 \\ 0.7503 \\ 0.4200 \\ 0.4200 \\ -0.1874 \\ -0.1874 \end{bmatrix}
+  = \begin{bmatrix} -1.9581 \\ -1.4463 \\ -1.4551 \\ -1.2464 \\ -0.5153 \\ 0.3737 \\ 0.2299 \end{bmatrix}.
+\]
+Since $\B_0 = \I_7$, the Epoch 1 search direction and weight update with $\eta = 0.17$ are:
+\[
+  \h^{(0)} = -\B_0\nabla E^{(0)} = -\nabla E^{(0)} = \begin{bmatrix} 1.9581 \\ 1.4463 \\ 1.4551 \\ 1.2464 \\ 0.5153 \\ -0.3737 \\ -0.2299 \end{bmatrix}, \qquad
+  \Delta\w^{(1)} = 0.17\,\h^{(0)} = \begin{bmatrix} 0.3329 \\ 0.2459 \\ 0.2474 \\ 0.2119 \\ 0.0876 \\ -0.0635 \\ -0.0391 \end{bmatrix},
+\]
+\[
+  \w^{(1)} = \w^{(0)} + \Delta\w^{(1)}
+  = \begin{bmatrix} 0.0 \\ 4.0 \\ -1.0 \\ 0.0 \\ 2.0 \\ 1.0 \\ 0.1 \end{bmatrix} + \begin{bmatrix} 0.3329 \\ 0.2459 \\ 0.2474 \\ 0.2119 \\ 0.0876 \\ -0.0635 \\ -0.0391 \end{bmatrix}
+  = \boxed{\begin{bmatrix} 0.3329 \\ 4.2459 \\ -0.7526 \\ 0.2119 \\ 2.0876 \\ 0.9365 \\ 0.0609 \end{bmatrix}}.
+\]
+
+\subsection*{Epoch 2 (evaluated at $\w^{(1)}$, DFP Update, $\eta = 0.17$)}
+\textbf{Sample 1 ($x=0,\; \hat{y}=2$):}
+\begin{align*}
+  z_1 &= \frac{1}{1+e^{-0.2119}} = 0.5528, \qquad
+  z_2 = \frac{1}{1+e^{-0.9365}} = 0.7184, \\
+  y_1 &= 0.3329 + 4.2459(0.5528) -0.7526(0.7184) = 2.1392, \qquad
+  y_1 - \hat{y}_1 = 0.1392.
+\end{align*}
+\textbf{Sample 2 ($x=1,\; \hat{y}=4$):}
+\begin{align*}
+  w_0 + w_1 &= 2.2995 \implies z_1 = 0.9088, \qquad
+  u_0 + u_1 = 0.9974 \implies z_2 = 0.7305, \\
+  y_2 &= 0.3329 + 4.2459(0.9088) -0.7526(0.7305) = 3.6418, \qquad
+  y_2 - \hat{y}_2 = -0.3582.
+\end{align*}
+Total error at $\w^{(1)}$: $E(\w^{(1)}) = \frac{1}{2}(0.1392)^2 + \frac{1}{2}(-0.3582)^2 = 0.0738$.
+
+\textbf{Batch gradient $\nabla E^{(1)}$:}
+\[
+  \nabla E^{(1)} = (0.1392)\begin{bmatrix} 1.0000 \\ 0.5528 \\ 0.7184 \\ 1.0496 \\ 0.0000 \\ -0.1523 \\ 0.0000 \end{bmatrix}
+  + (-0.3582)\begin{bmatrix} 1.0000 \\ 0.9088 \\ 0.7305 \\ 0.3518 \\ 0.3518 \\ -0.1482 \\ -0.1482 \end{bmatrix}
+  = \begin{bmatrix} -0.2189 \\ -0.2486 \\ -0.1616 \\ 0.0201 \\ -0.1260 \\ 0.0319 \\ 0.0531 \end{bmatrix}.
+\]
+\textbf{Difference vectors $\Delta\w$ and $\Delta\g$:}
+\[
+  \Delta\w = \w^{(1)} - \w^{(0)} = \begin{bmatrix} 0.3329 \\ 0.2459 \\ 0.2474 \\ 0.2119 \\ 0.0876 \\ -0.0635 \\ -0.0391 \end{bmatrix}, \qquad
+  \Delta\g = \nabla E^{(1)} - \nabla E^{(0)} = \begin{bmatrix} 1.7392 \\ 1.1978 \\ 1.2934 \\ 1.2665 \\ 0.3893 \\ -0.3418 \\ -0.1769 \end{bmatrix}.
+\]
+\textbf{Scalar denominators (since $\B_0 = \I_7$):}
+\[
+  \Delta\w^T\Delta\g = 1.5245 > 0, \qquad
+  \Delta\g^T\B_0\Delta\g = \Delta\g^T\Delta\g = 8.0362.
+\]
+\textbf{DFP Inverse Hessian Approximation $\B_1 = \I_7 + \dfrac{\Delta\w\,\Delta\w^T}{\Delta\w^T\Delta\g} - \dfrac{\Delta\g\,\Delta\g^T}{\Delta\g^T\Delta\g}$:}
+{\small\[
+\B_1 = \begin{bmatrix} 0.6963 & -0.2055 & -0.2259 & -0.2278 & -0.0651 & 0.0601 & 0.0297 \\ -0.2055 & 0.8611 & -0.1529 & -0.1546 & -0.0439 & 0.0407 & 0.0201 \\ -0.2259 & -0.1529 & 0.8320 & -0.1695 & -0.0485 & 0.0447 & 0.0221 \\ -0.2278 & -0.1546 & -0.1695 & 0.8298 & -0.0492 & 0.0450 & 0.0224 \\ -0.0651 & -0.0439 & -0.0485 & -0.0492 & 0.9862 & 0.0129 & 0.0063 \\ 0.0601 & 0.0407 & 0.0447 & 0.0450 & 0.0129 & 0.9881 & -0.0059 \\ 0.0297 & 0.0201 & 0.0221 & 0.0224 & 0.0063 & -0.0059 & 0.9971 \end{bmatrix}
+\]}
+\textbf{Epoch 2 search direction $\h^{(1)}$ and updated weights $\w^{(2)}$ ($\eta = 0.17$):}
+\[
+  \h^{(1)} = -\B_1\nabla E^{(1)} = \begin{bmatrix} 0.0577 \\ 0.1395 \\ 0.0417 \\ -0.1412 \\ 0.0915 \\ 0.0000 \\ -0.0373 \end{bmatrix}, \qquad
+  \Delta\w^{(2)} = 0.17\,\h^{(1)} = \begin{bmatrix} 0.0098 \\ 0.0237 \\ 0.0071 \\ -0.0240 \\ 0.0156 \\ 0.0000 \\ -0.0063 \end{bmatrix},
+\]
+\[
+  \w^{(2)} = \w^{(1)} + \Delta\w^{(2)}
+  = \begin{bmatrix} 0.3329 \\ 4.2459 \\ -0.7526 \\ 0.2119 \\ 2.0876 \\ 0.9365 \\ 0.0609 \end{bmatrix} + \begin{bmatrix} 0.0098 \\ 0.0237 \\ 0.0071 \\ -0.0240 \\ 0.0156 \\ 0.0000 \\ -0.0063 \end{bmatrix}
+  = \boxed{\begin{bmatrix} 0.3427 \\ 4.2696 \\ -0.7455 \\ 0.1879 \\ 2.1032 \\ 0.9365 \\ 0.0546 \end{bmatrix}}.
+\]
+\emph{(Verification at $\w^{(2)}$: $y(0) = 2.1419$, $y(1) = 3.6763$, batch error decreases cleanly $1.0201 \to 0.0738 \to 0.0624$.)}
+
+\end{document}

@@ -1,0 +1,127 @@
+\documentclass[10.5pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+
+\begin{document}
+
+\begin{center}
+  {\Large\bfseries ELEC 5404 Final Exam --- Question 4 Solution\par}
+  \vspace{3pt}
+  {\normalsize Jesse Levine \quad (Carleton ID: 101185127)\par}
+\end{center}
+\hrule
+\vspace{8pt}
+
+\subsection*{1. Network Formulation and Trainable Parameters}
+For the wavelet neural network with $n$ inputs $\mathbf{x} = [x_1, \dots, x_n]^T$, $H$ hidden neurons, and $m$ outputs $\mathbf{y} = [y_1, \dots, y_m]^T$, define the squared normalized distance $u_k \triangleq \gamma_k^2$ and the $k$-th hidden neuron output (Mexican-hat wavelet activation) $z_k$:
+\[
+  u_k \triangleq \gamma_k^2 = \sum_{i=1}^{n}\left(\frac{x_i - t_{ki}}{a_k}\right)^2 = \frac{1}{a_k^2}\sum_{i=1}^{n}(x_i - t_{ki})^2, \qquad
+  z_k = (u_k - n)\,e^{-u_k / 2} = (\gamma_k^2 - n)\,e^{-\gamma_k^2 / 2},
+\]
+for $k = 1, 2, \dots, H$ (with $a_k \neq 0$). The network outputs and training error are:
+\[
+  y_j = w_{j0} + \sum_{k=1}^{H} w_{jk}\,z_k \quad (j = 1, \dots, m), \qquad
+  E = \frac{1}{2}\sum_{j=1}^{m}(y_j - d_j)^2.
+\]
+The complete set of trainable network parameters consists of four groups (total $m + mH + Hn + H$ parameters):
+\begin{enumerate}\setlength{\itemsep}{1pt}
+  \item Output biases: $w_{j0}$ ($j = 1, \dots, m$)
+  \item Hidden-to-output weights: $w_{jk}$ ($j = 1, \dots, m;\; k = 1, \dots, H$)
+  \item Translation parameters: $t_{ki}$ ($k = 1, \dots, H;\; i = 1, \dots, n$)
+  \item Dilation parameters: $a_k$ ($k = 1, \dots, H$)
+\end{enumerate}
+
+\subsection*{2. Intermediate Partial Derivatives}
+Differentiating the training error $E$ with respect to each output $y_j$:
+\[
+  \pd{E}{y_j} = y_j - d_j, \qquad j = 1, 2, \dots, m.
+\]
+Differentiating the hidden neuron activation $z_k = (u_k - n)\,e^{-u_k/2}$ with respect to $u_k = \gamma_k^2$ using the product rule \emph{(working directly with $u_k = \gamma_k^2$ avoids any removable $0/0$ singularity at $\gamma_k = 0$)}:
+\[
+  \pd{z_k}{u_k} = 1\cdot e^{-u_k/2} + (u_k - n)\!\left(-\frac{1}{2}\right)e^{-u_k/2}
+  = \left(1 - \frac{u_k - n}{2}\right)e^{-u_k/2}
+  = \frac{n + 2 - \gamma_k^2}{2}\,e^{-\gamma_k^2 / 2}.
+\]
+Differentiating $u_k = \frac{1}{a_k^2}\sum_{i=1}^{n}(x_i - t_{ki})^2$ with respect to $t_{ki}$ and $a_k$:
+\[
+  \pd{u_k}{t_{ki}} = \frac{2(x_i - t_{ki})(-1)}{a_k^2} = -\frac{2(x_i - t_{ki})}{a_k^2},
+  \qquad
+  \pd{u_k}{a_k} = -\frac{2}{a_k^3}\sum_{i=1}^{n}(x_i - t_{ki})^2 = -\frac{2\gamma_k^2}{a_k}.
+\]
+
+\subsection*{3. Gradient with Respect to All Parameters}
+
+\paragraph{(a) Output biases $w_{j0}$ ($j = 1, \dots, m$).}
+Only output $y_j$ depends on $w_{j0}$, with $\pd{y_j}{w_{j0}} = 1$. By the chain rule:
+\[
+  \pd{E}{w_{j0}} = \pd{E}{y_j}\pd{y_j}{w_{j0}} = (y_j - d_j)(1)
+  \quad\Longrightarrow\quad
+  \boxed{\pd{E}{w_{j0}} = y_j - d_j}
+\]
+
+\paragraph{(b) Hidden-to-output weights $w_{jk}$ ($j = 1, \dots, m;\; k = 1, \dots, H$).}
+Only output $y_j$ depends on $w_{jk}$, with $\pd{y_j}{w_{jk}} = z_k$. By the chain rule:
+\[
+  \pd{E}{w_{jk}} = \pd{E}{y_j}\pd{y_j}{w_{jk}} = (y_j - d_j)\,z_k
+  \quad\Longrightarrow\quad
+  \boxed{\pd{E}{w_{jk}} = (y_j - d_j)\,(\gamma_k^2 - n)\,e^{-\gamma_k^2 / 2}}
+\]
+
+\paragraph{(c) Translation parameters $t_{ki}$ ($k = 1, \dots, H;\; i = 1, \dots, n$).}
+Hidden neuron $z_k$ feeds into \emph{all} $m$ outputs $y_1, \dots, y_m$ with $\pd{y_j}{z_k} = w_{jk}$. Applying the multivariable chain rule (summing over $j = 1, \dots, m$):
+\begin{align*}
+  \pd{E}{t_{ki}}
+  &= \sum_{j=1}^{m}\pd{E}{y_j}\pd{y_j}{z_k}\pd{z_k}{u_k}\pd{u_k}{t_{ki}} \\
+  &= \left[\sum_{j=1}^{m}(y_j - d_j)\,w_{jk}\right]
+     \left(\frac{n + 2 - \gamma_k^2}{2}\,e^{-\gamma_k^2 / 2}\right)
+     \left(-\frac{2(x_i - t_{ki})}{a_k^2}\right).
+\end{align*}
+Canceling the factor of $2$ and absorbing the minus sign into $(n + 2 - \gamma_k^2)$ gives:
+\[
+  \boxed{\pd{E}{t_{ki}} = \left[\sum_{j=1}^{m}(y_j - d_j)\,w_{jk}\right](\gamma_k^2 - n - 2)\,e^{-\gamma_k^2 / 2}\,\frac{x_i - t_{ki}}{a_k^2}}
+\]
+
+\paragraph{(d) Dilation parameters $a_k$ ($k = 1, \dots, H$).}
+Similarly, $a_k$ affects all $m$ outputs through $z_k$. By the multivariable chain rule:
+\begin{align*}
+  \pd{E}{a_k}
+  &= \sum_{j=1}^{m}\pd{E}{y_j}\pd{y_j}{z_k}\pd{z_k}{u_k}\pd{u_k}{a_k} \\
+  &= \left[\sum_{j=1}^{m}(y_j - d_j)\,w_{jk}\right]
+     \left(\frac{n + 2 - \gamma_k^2}{2}\,e^{-\gamma_k^2 / 2}\right)
+     \left(-\frac{2\gamma_k^2}{a_k}\right).
+\end{align*}
+Canceling the factor of $2$ and absorbing the minus sign gives:
+\[
+  \boxed{\pd{E}{a_k} = \left[\sum_{j=1}^{m}(y_j - d_j)\,w_{jk}\right](\gamma_k^2 - n - 2)\,e^{-\gamma_k^2 / 2}\,\frac{\gamma_k^2}{a_k}}
+\]
+
+\subsection*{4. Summary of Full Gradient Vector for Training}
+Stacking all trainable parameters into $\boldsymbol{\theta} = \big[\{w_{j0}\},\; \{w_{jk}\},\; \{t_{ki}\},\; \{a_k\}\big]^T$, the complete gradient vector for gradient-based training algorithms (backpropagation, SGD, conjugate gradient, quasi-Newton, Adam) is $\nabla E(\boldsymbol{\theta}) = \pd{E}{\boldsymbol{\theta}}$ with components:
+\begin{center}
+\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Index Range} & \textbf{Partial Derivative} \\
+\midrule
+$w_{j0}$ & $j = 1, \dots, m$ & $\displaystyle y_j - d_j$ \\
+$w_{jk}$ & $j = 1, \dots, m;\; k = 1, \dots, H$ & $\displaystyle (y_j - d_j)\,(\gamma_k^2 - n)\,e^{-\gamma_k^2 / 2}$ \\
+$t_{ki}$ & $k = 1, \dots, H;\; i = 1, \dots, n$ & $\displaystyle \left[\sum_{j=1}^{m}(y_j - d_j)\,w_{jk}\right](\gamma_k^2 - n - 2)\,e^{-\gamma_k^2 / 2}\,\frac{x_i - t_{ki}}{a_k^2}$ \\[8pt]
+$a_k$    & $k = 1, \dots, H$ & $\displaystyle \left[\sum_{j=1}^{m}(y_j - d_j)\,w_{jk}\right](\gamma_k^2 - n - 2)\,e^{-\gamma_k^2 / 2}\,\frac{\gamma_k^2}{a_k}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\textbf{Remarks:} (1) All four expressions are well-defined at $\gamma_k = 0$ (when $x_i = t_{ki}\;\forall i$), where both $\pd{E}{t_{ki}} = 0$ and $\pd{E}{a_k} = 0$ cleanly without division by zero. (2) For batch-mode training over $P$ samples, $E_{\mathrm{Tr}} = \frac{1}{2}\sum_{p=1}^{P}\sum_{j=1}^{m}\big(y_j(\mathbf{x}^{(p)}) - d_j^{(p)}\big)^2$, each partial derivative is simply summed over $p = 1, \dots, P$.
+
+\end{document}

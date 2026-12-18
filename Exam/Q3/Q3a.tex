@@ -1,0 +1,67 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=.73in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,booktabs,pgfplots}
+\usepackage[scaled=.97]{helvet}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta}
+\pagestyle{empty}
+\definecolor{ink}{HTML}{14283C}
+\definecolor{teal}{HTML}{006759}
+\definecolor{blue}{HTML}{005F99}
+\definecolor{brick}{HTML}{BD4809}
+\setlength{\parindent}{0pt}
+\newcommand{\sect}[1]{\par\medskip{\sffamily\bfseries\large\color{teal}#1}\par\smallskip}
+\begin{document}
+\color{ink}
+{\small\sffamily\color{teal}\bfseries ELEC 5404 \quad / \quad QUESTION 3(a) \hfill FIGURE 2}\par
+\medskip
+{\sffamily\bfseries\LARGE Initial weights for a three-layer MLP}\par\medskip
+I suggest \textbf{three hidden neurons}. The curve falls near \(x=0.75\), rises near \(x=2.5\), then falls again near \(x=6\). I use one sigmoid for each transition and a linear output.
+\sect{Weights estimated by inspection}
+Let \(\sigma(t)=1/(1+e^{-t})\) and \(z_i=\sigma(w_{i0}+w_{i1}x)\). For a transition centred at \(t_i\), set \(w_{i0}=-w_{i1}t_i\). The first fall is narrower, so I use a larger input weight for it.
+\begin{center}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular*}{.98\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Hidden unit & Centre \(t_i\) & Input \(w_{i1}\) & Bias \(w_{i0}\) & Output \(v_i\)\\
+\midrule
+\(z_1\) \quad First fall & 0.75 & 4 & $-3$ & $-1.5$\\
+\(z_2\) \quad Rise & 2.5 & 2 & $-5$ & $+3.5$\\
+\(z_3\) \quad Final fall & 6 & 2 & $-12$ & $-1$\\
+\bottomrule
+\end{tabular*}
+\end{center}
+The output bias is \(v_0=0\) because the left plateau is near zero. The first two transitions overlap, so their individual heights exceed the visible changes. The final level is \(-1.5+3.5-1=1\).
+\[
+\boxed{\displaystyle \hat y(x)=-1.5\,\sigma(4x-3)+3.5\,\sigma(2x-5)-\sigma(2x-12)}
+\]
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,neuron/.style={circle,draw=blue,fill=blue!4,thick,minimum size=8mm},edge/.style={->,line width=.85pt,draw=ink},label/.style={fill=white,inner sep=1.3pt,font=\small}]
+\node[neuron] (x) at (0,0) {$x$};
+\node[neuron] (y) at (11,0) {$\hat y$};
+\foreach \i/\pos/\wi/\bi/\vi in {1/2.0/4/-3/-1.5,2/0/2/-5/+3.5,3/-2.0/2/-12/-1}{
+\node[neuron] (z\i) at (5.5,\pos) {$z_{\i}$};
+\draw[edge] (x)--node[pos=.54,label] {$w_{\i 1}=\wi$} (z\i);
+\draw[edge] (z\i)--node[pos=.53,label] {$v_\i=\vi$} (y);
+\draw[->,teal] (5.5,\pos+1.01) node[above,label] {$w_{\i 0}=\bi$} -- (z\i.north);
+}
+\draw[->,teal] (11,.99) node[above,label] {$v_0=0$} -- (y.north);
+\node[font=\small\sffamily] at (0,-.85) {Input};
+\node[font=\small\sffamily] at (11,-.85) {Linear output};
+\end{tikzpicture}
+\end{center}
+\sect{Comparison with Figure 2}
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[width=.97\linewidth,height=6.5cm,xmin=-1.3,xmax=9.3,ymin=-1.4,ymax=2.2,
+xtick={-1,0,...,9},ytick={-1,-0.5,...,2},xlabel={$x$},ylabel={$y$},grid=major,grid style={draw=ink!12},axis line style={ink!60},tick label style={font=\small},
+legend style={at={(.02,.97)},anchor=north west,draw=none,font=\footnotesize\sffamily,fill=white},legend cell align=left]
+\addplot[blue,very thick,domain=-1:9,samples=251] {-1.5/(1+exp(3-4*x))+3.5/(1+exp(5-2*x))-1/(1+exp(12-2*x))};
+\addlegendentry{Initial MLP}
+\addplot[only marks,mark=diamond,mark size=2.15pt,thick,brick] coordinates {(-1.0,0.009) (-0.8,0.009) (-0.6,0.009) (-0.4,-0.014) (-0.2,-0.006) (0.0,-0.052) (0.2,-0.114) (0.4,-0.252) (0.6,-0.468) (0.8,-0.729) (1.0,-0.929) (1.2,-1.052) (1.4,-1.052) (1.6,-0.960) (1.8,-0.798) (2.0,-0.545) (2.2,-0.268) (2.4,0.071) (2.6,0.425) (2.8,0.755) (3.0,1.055) (3.2,1.302) (3.4,1.502) (3.6,1.640) (3.8,1.755) (4.0,1.809) (4.2,1.855) (4.4,1.894) (4.6,1.894) (4.8,1.871) (5.0,1.855) (5.2,1.809) (5.4,1.763) (5.6,1.671) (5.8,1.594) (6.0,1.502) (6.2,1.404) (6.4,1.302) (6.6,1.225) (6.8,1.163) (7.0,1.132) (7.2,1.086) (7.4,1.050) (7.6,1.025) (7.8,1.025) (8.0,1.009) (8.2,1.009) (8.4,1.009) (8.6,1.009) (8.8,1.009) (9.0,1.009)};
+\addlegendentry{Figure 2 readings}
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\end{document}
