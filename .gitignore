@@ -19,3 +19,6 @@ project/results/*
 .DS_Store
 .vscode/
 .idea/
+
+# Exam materials (kept local only)
+Exam/
